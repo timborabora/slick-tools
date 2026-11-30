@@ -37,21 +37,24 @@ class SLICK_PT_export(bpy.types.Panel):
         version.label(text=f"v{VERSION}" if VERSION else "")
         version.operator("slick.check_updates", text="", icon="INTERNET", emboss=False)
 
-        col = _section(layout, "Output")
-        _field(col, "Format", s, "file_format")
-        _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
-        _field(col, "Folder", s, "directory", "slick.open_folder", "FILEBROWSER")
+        col = _section(layout, "Output", "EXPORT")
+        if col:
+            _field(col, "Format", s, "file_format")
+            _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
+            _field(col, "Folder", s, "directory", "slick.open_folder", "FILEBROWSER")
 
-        col = _section(layout, "Assets")
-        _field(col, "Group", s, "mode")
-        _field(col, "Pivot", s, "pivot")
+        col = _section(layout, "Assets", "OBJECT_DATA")
+        if col:
+            _field(col, "Group", s, "mode")
+            _field(col, "Pivot", s, "pivot")
 
-        col = _section(layout, "Options")
-        col.prop(s, "only_changed")
-        if s.mode == "HIERARCHY":
-            col.prop(s, "expand_to_top_root")
-        if s.mode != "OBJECTS":
-            col.prop(s, "include_hidden")
+        col = _section(layout, "Options", "PREFERENCES")
+        if col:
+            col.prop(s, "only_changed")
+            if s.mode == "HIERARCHY":
+                col.prop(s, "expand_to_top_root")
+            if s.mode != "OBJECTS":
+                col.prop(s, "include_hidden")
 
         _draw_check(layout, context, s)
 
@@ -72,7 +75,9 @@ MAX_ISSUES_SHOWN = 15
 
 
 def _draw_check(layout, context, s):
-    col = _section(layout, "Check")
+    col = _section(layout, "Check", "CHECKMARK")
+    if col is None:
+        return
     col.prop(s, "check_before_export")
 
     row = col.row(align=True)
@@ -116,12 +121,14 @@ def _draw_check(layout, context, s):
     row.operator("slick.clear_issues", text="", icon="X")
 
 
-def _section(layout, title):
-    """A boxed group with a small left-aligned heading."""
-    box = layout.box()
-    col = box.column(align=False)
-    col.label(text=title)
-    return col
+def _section(layout, title, icon):
+    """A collapsible section with its own highlighted header bar.
+
+    Returns the body column, or None while the section is folded.
+    """
+    header, body = layout.panel(f"slick_export_{title.lower()}", default_closed=False)
+    header.label(text=title, icon=icon)
+    return body.column() if body is not None else None
 
 
 def _field(col, label, data, prop, op=None, icon=None, expand=False):
