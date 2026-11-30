@@ -21,12 +21,11 @@ Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
 | Format | File type to export |
 | Preset | Export preset for that format, or the exporter's defaults |
 | Folder | Where files go. `//` means next to the .blend file |
-| File name | Name template with `{name}`, `{collection}` and `{blend}`, e.g. `SM_{name}` |
 | Group | **Hierarchy:** one file per top parent. **Objects:** one file per object. **Collection:** one file per collection |
-| Pivot | **Object origin**, **Bottom center** or **Keep position** |
+| Pivot | **Keep position** (default), **Object origin** or **Bottom center** |
 | Only changed | Skip assets that haven't changed since their last export |
 | Expand to top parent | Export the whole hierarchy when only a child is selected |
-| Include hidden children | Also export hidden children, such as `UCX_` collision meshes |
+| Include hidden children | Also export hidden children, such as `UCX_` collision meshes. Off by default |
 
 ## How change detection works
 

@@ -79,7 +79,6 @@ def collect_assets(objects, settings):
 # --------------------------------------------------------------------------
 
 _BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-_TOKEN = re.compile(r"\{(name|collection|blend)\}")
 _WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
                      *(f"LPT{i}" for i in range(1, 10))}
 
@@ -91,16 +90,8 @@ def safe_name(text):
     return text or "asset"
 
 
-def file_name(asset, settings, fmt_ext):
-    collection = ""
-    first = asset.root or (asset.objects[0] if asset.objects else None)
-    if first is not None and first.users_collection:
-        collection = first.users_collection[0].name
-    blend = bpy.path.display_name_from_filepath(bpy.data.filepath) or "untitled"
-    values = {"name": asset.name, "collection": collection, "blend": blend}
-    # Plain token replacement; str.format would allow attribute access in templates.
-    stem = _TOKEN.sub(lambda m: values[m.group(1)], settings.name_template or "{name}")
-    return safe_name(stem) + fmt_ext
+def file_name(asset, fmt_ext):
+    return safe_name(asset.name) + fmt_ext
 
 
 # --------------------------------------------------------------------------
@@ -344,7 +335,7 @@ def export_assets(context, objects, settings, report):
 
     try:
         for asset in assets:
-            target = os.path.join(folder, file_name(asset, settings, ext))
+            target = os.path.join(folder, file_name(asset, ext))
             rel = os.path.basename(target)
             try:
                 digest = asset_hash(asset, depsgraph, extra)

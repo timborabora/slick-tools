@@ -57,20 +57,17 @@ class SLICK_ExportSettings(bpy.types.PropertyGroup):
             ("COLLECTION", "Collection", "Every collection of the selection becomes one file"),
         ])
     pivot: EnumProperty(
-        name="Pivot", default="ORIGIN",
+        name="Pivot", default="NONE",
         items=[
+            ("NONE", "Keep position", "Export at the current world position"),
             ("ORIGIN", "Object origin", "The root's origin lands on 0,0,0"),
             ("BOTTOM", "Bottom center", "The bottom center of the bounding box lands on 0,0,0"),
-            ("NONE", "Keep position", "Export at the current world position"),
         ])
-    name_template: StringProperty(
-        name="File name", default="{name}",
-        description="Tokens: {name}, {collection}, {blend}. Example: SM_{name}")
     only_changed: BoolProperty(
         name="Only changed", default=True,
         description="Skip assets that have not changed since their last export")
     include_hidden: BoolProperty(
-        name="Include hidden children", default=True,
+        name="Include hidden children", default=False,
         description="Also export children hidden in the viewport, e.g. collision meshes")
     expand_to_top_root: BoolProperty(
         name="Expand to top parent", default=True,

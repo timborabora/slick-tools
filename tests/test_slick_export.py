@@ -80,6 +80,7 @@ s.file_format = "OBJ"
 s.directory = "//export/"
 s.mode = "HIERARCHY"
 s.pivot = "ORIGIN"
+s.include_hidden = True
 s.only_changed = True
 b.hide_set(True)
 select(a, c)
@@ -123,11 +124,16 @@ check(bpy.ops.slick.reexport() == {"FINISHED"}, "re-export works with nothing se
 
 print("\n== bottom center pivot ==")
 s.pivot = "BOTTOM"
-s.name_template = "SM_{name}"
 select(a)
 bpy.ops.slick.export()
-lo, hi = import_bounds(os.path.join(out, "SM_Crate.obj"))
+lo, hi = import_bounds(os.path.join(out, "Crate.obj"))
 check(abs(lo.z) < 1e-4 and abs(lo.x + hi.x) < 1e-4, f"crate stands on origin ({lo}, {hi})")
+
+print("\n== defaults ==")
+from slick_export.props import SLICK_ExportSettings
+props = SLICK_ExportSettings.bl_rna.properties
+check(props["pivot"].default == "NONE", "pivot defaults to keep position")
+check(props["include_hidden"].default is False, "hidden children off by default")
 
 print("\n== presets ==")
 shared = os.path.join(TMP, "shared_presets", "wm.obj_export")
@@ -150,17 +156,15 @@ fmt_args = core.build_operator_args(core.FORMATS["OBJ"], parsed)
 check(fmt_args["export_selected_objects"] is True and "filepath" not in fmt_args,
       "selection forced, filepath ignored")
 s.pivot = "ORIGIN"
-s.name_template = "{name}_preset"
 select(c)
 bpy.ops.slick.export()
-text = open(os.path.join(out, "Barrel_preset.obj")).read()
+text = open(os.path.join(out, "Barrel.obj")).read()
 check("\nvn " not in text, "preset applied (no normals in file)")
-lo, hi = import_bounds(os.path.join(out, "Barrel_preset.obj"))
+lo, hi = import_bounds(os.path.join(out, "Barrel.obj"))
 check(hi.x - lo.x > 50, "preset scale applied")
 
 print("\n== other formats ==")
 s.preset = presets.NONE_ID
-s.name_template = "{name}"
 for key in ("FBX", "GLTF", "USD", "STL", "PLY"):
     s.file_format = key
     select(a)

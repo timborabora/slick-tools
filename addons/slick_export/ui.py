@@ -40,7 +40,6 @@ class SLICK_PT_export(bpy.types.Panel):
         _field(col, "Format", s, "file_format")
         _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
         _field(col, "Folder", s, "directory", "slick.open_folder", "FILEBROWSER")
-        _field(col, "Name", s, "name_template")
 
         col = _section(layout, "Assets")
         _field(col, "Group", s, "mode")
