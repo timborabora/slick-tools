@@ -1,0 +1,75 @@
+# Tests every push. When an add-on's version in blender_manifest.toml is new,
+# it is released and the Blender extension index is updated, so every
+# workstation with this repository added in Blender gets the update.
+
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: System libraries for Blender
+        run: sudo apt-get update -q && sudo apt-get install -yq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+      - run: pip install -r requirements-test.txt
+      - run: python tests/test_slick_export.py
+
+  release:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_URL: https://github.com/${{ github.repository }}/releases/download
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build add-on archives
+        run: python tools/build.py zips
+
+      - name: Release new versions
+        run: |
+          while IFS=$'\t' read -r id version tag zip name; do
+            [ -z "$id" ] && continue
+            if gh release view "$tag" >/dev/null 2>&1; then
+              # Already released: use the published file so the index hash matches it.
+              gh release download "$tag" --pattern "$zip" --dir dist --clobber
+            else
+              gh release create "$tag" "dist/$zip" \
+                --title "$name $version" \
+                --notes "$name $version. Blender updates it automatically if this repository is added under Preferences > Get Extensions > Repositories." \
+                --latest=false
+            fi
+          done < dist/builds.tsv
+
+      - name: Update extension index
+        run: |
+          python tools/build.py index --base-url "$BASE_URL"
+          if ! gh release view extensions >/dev/null 2>&1; then
+            gh release create extensions --title "Blender extension index" \
+              --notes "Add this URL in Blender: $BASE_URL/extensions/index.json" --latest=false
+          fi
+          gh release upload extensions dist/index.json --clobber
