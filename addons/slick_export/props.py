@@ -74,50 +74,17 @@ class SLICK_ExportSettings(bpy.types.PropertyGroup):
         description="If only a child is selected, export the whole hierarchy it belongs to")
     last_export: CollectionProperty(type=SLICK_ExportedObject)
 
-    show_checks: BoolProperty(name="Show rules", default=False)
-    check_before_export: BoolProperty(
-        name="Check before export", default=True,
-        description="Run the checks first and stop the export if something is wrong")
-    check_data_name: BoolProperty(
-        name="Mesh name matches object", default=True,
-        description="The mesh (object data) must have exactly the same name as its object")
-    check_scale: BoolProperty(name="Scale applied", default=True,
-                              description="Scale must be 1, 1, 1")
-    check_rotation: BoolProperty(name="Rotation applied", default=True,
-                                 description="Rotation must be 0, 0, 0")
-    check_uvs: BoolProperty(name="Has UV map", default=True,
-                            description="Every mesh needs at least one UV map")
-    check_ngons: BoolProperty(name="No n-gons", default=False,
-                              description="Faces with more than 4 corners")
-    check_empty_slots: BoolProperty(name="No empty material slots", default=True,
-                                    description="Material slots without a material")
 
-
-class SLICK_Issue(bpy.types.PropertyGroup):
-    kind: StringProperty()
-    obj_name: StringProperty()
-    text: StringProperty()
-
-
-class SLICK_CheckState(bpy.types.PropertyGroup):
-    """Last check result. Lives on the window manager, so it is never saved."""
-    issues: CollectionProperty(type=SLICK_Issue)
-    ran: BoolProperty(default=False)
-    checked: bpy.props.IntProperty(default=0)
-
-
-classes = (SLICK_ExportedObject, SLICK_ExportSettings, SLICK_Issue, SLICK_CheckState)
+classes = (SLICK_ExportedObject, SLICK_ExportSettings)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.types.Scene.slick_export = PointerProperty(type=SLICK_ExportSettings)
-    bpy.types.WindowManager.slick_check = PointerProperty(type=SLICK_CheckState)
 
 
 def unregister():
-    del bpy.types.WindowManager.slick_check
     del bpy.types.Scene.slick_export
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

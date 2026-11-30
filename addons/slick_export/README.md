@@ -13,7 +13,6 @@ Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
 - **Only what changed:** unchanged assets are skipped, so large batches finish in seconds.
 - **One-click re-export:** sends the last batch again, whatever is selected right now.
 - **Works on every machine:** settings are saved in the .blend, and `//export/` paths are relative to it.
-- **Checks before export:** catches mesh names that don't match the object, unapplied scale or rotation, missing UVs, n-gons, empty material slots and file name clashes. Most of them fix with one click.
 - **One-click updates:** the globe button next to the version checks for a new release and installs it, no restart needed.
 
 ## Settings
@@ -28,24 +27,6 @@ Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
 | Only changed | Skip assets that haven't changed since their last export |
 | Expand to top parent | Export the whole hierarchy when only a child is selected |
 | Include hidden children | Also export hidden children, such as `UCX_` collision meshes. Off by default |
-
-## Checks
-
-With *Check before export* on, every export starts with a check. If something is off, the export stops and the problems are listed in the **Check** box:
-
-| Rule | Fix |
-|---|---|
-| Mesh name matches object | Renames the mesh to the object's name |
-| Scale applied | Applies the scale |
-| Rotation applied | Applies the rotation |
-| Has UV map | Select only |
-| No n-gons (off by default) | Select only |
-| No empty material slots | Removes empty slots that no face uses |
-| Unique file names | Select only |
-
-Each line has a button to select the object and, where possible, to fix it. **Fix All** handles everything fixable at once, **Export Anyway** skips the check for this export. Turn single rules on or off under *Rules*.
-
-Shared meshes are never renamed or changed, since that would affect other objects too.
 
 ## How change detection works
 

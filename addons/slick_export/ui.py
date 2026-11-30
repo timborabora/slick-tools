@@ -3,7 +3,7 @@ import tomllib
 
 import bpy
 
-from . import checks, core
+from . import core
 
 
 def _read_version():
@@ -56,9 +56,7 @@ class SLICK_PT_export(bpy.types.Panel):
             if s.mode != "OBJECTS":
                 col.prop(s, "include_hidden")
 
-        _draw_check(layout, context, s)
-
-        layout.separator()
+        layout.separator(factor=SECTION_GAP * 1.5)
         count = _asset_count(context, s)
         big = layout.column(align=True)
         big.scale_y = 1.5
@@ -71,61 +69,13 @@ class SLICK_PT_export(bpy.types.Panel):
 
 
 LABEL_WIDTH = 0.28
-MAX_ISSUES_SHOWN = 15
-
-
-def _draw_check(layout, context, s):
-    col = _section(layout, "Check", "CHECKMARK")
-    if col is None:
-        return
-    col.prop(s, "check_before_export")
-
-    row = col.row(align=True)
-    row.prop(s, "show_checks", text="Rules", emboss=False,
-             icon="DOWNARROW_HLT" if s.show_checks else "RIGHTARROW")
-    if s.show_checks:
-        rules = col.column(align=True)
-        for key in checks.CHECKS:
-            rules.prop(s, "check_" + key.lower())
-
-    col.operator("slick.check", text="Check Selection", icon="VIEWZOOM")
-
-    state = context.window_manager.slick_check
-    if not state.ran:
-        return
-    if not state.issues:
-        col.label(text=f"All good ({state.checked} asset{'s' if state.checked != 1 else ''})",
-                  icon="CHECKMARK")
-        return
-
-    issues = col.column(align=True)
-    for index, item in enumerate(state.issues):
-        if index >= MAX_ISSUES_SHOWN:
-            issues.label(text=f"+ {len(state.issues) - MAX_ISSUES_SHOWN} more")
-            break
-        row = issues.row(align=True)
-        split = row.split(factor=0.4, align=True)
-        split.label(text=item.obj_name, icon="ERROR")
-        split.label(text=item.text)
-        op = row.operator("slick.select_issue", text="", icon="RESTRICT_SELECT_OFF")
-        op.obj_name = item.obj_name
-        if checks.can_fix(item.kind):
-            row.operator("slick.fix_issue", text="", icon="TOOL_SETTINGS").index = index
-        else:
-            row.label(text="", icon="BLANK1")
-
-    row = col.row(align=True)
-    if any(checks.can_fix(i.kind) for i in state.issues):
-        row.operator("slick.fix_issue", text="Fix All", icon="TOOL_SETTINGS").index = -1
-    row.operator("slick.export", text="Export Anyway", icon="EXPORT").skip_check = True
-    row.operator("slick.clear_issues", text="", icon="X")
-
-
+SECTION_GAP = 1.5
 def _section(layout, title, icon):
     """A collapsible section with its own highlighted header bar.
 
     Returns the body column, or None while the section is folded.
     """
+    layout.separator(factor=SECTION_GAP)
     header, body = layout.panel(f"slick_export_{title.lower()}", default_closed=False)
     header.label(text=title, icon=icon)
     return body.column() if body is not None else None

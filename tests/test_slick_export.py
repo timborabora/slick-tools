@@ -82,7 +82,6 @@ s.mode = "HIERARCHY"
 s.pivot = "ORIGIN"
 s.include_hidden = True
 s.only_changed = True
-s.check_before_export = False  # checks have their own section below
 b.hide_set(True)
 select(a, c)
 res = bpy.ops.slick.export()
@@ -174,85 +173,10 @@ for key in ("FBX", "GLTF", "USD", "STL", "PLY"):
     check(res == {"FINISHED"} and os.path.isfile(os.path.join(out, "Crate" + ext)), f"{key} export")
 
 
-print("\n== checks ==")
-fresh_scene()
-s = bpy.context.scene.slick_export
-s.directory = "//export_checks/"
-s.file_format = "OBJ"
-s.mode = "OBJECTS"
-check(s.check_before_export, "checks run before export by default")
-good = add_cube("Good", (0, 0, 0))
-good.data.name = "Good"
-bad_name = add_cube("Wall", (3, 0, 0))          # mesh is still called "Cube"
-scaled = add_cube("Pillar", (6, 0, 0))
-scaled.data.name = "Pillar"
-scaled.scale = (1, 1, 3)
-rotated = add_cube("Beam", (9, 0, 0))
-rotated.data.name = "Beam"
-rotated.rotation_euler.z = 0.5
-slots = add_cube("Crate", (12, 0, 0))
-slots.data.name = "Crate"
-slots.data.materials.append(None)
-no_uv_mesh = bpy.data.meshes.new("Plank")
-no_uv_mesh.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0)], [], [(0, 1, 2)])
-plank = bpy.data.objects.new("Plank", no_uv_mesh)
-bpy.context.scene.collection.objects.link(plank)
-
-select(good)
-check(bpy.ops.slick.check() == {"FINISHED"} and len(bpy.context.window_manager.slick_check.issues) == 0,
-      "clean asset passes")
-select(good, bad_name, scaled, rotated, slots, plank)
-bpy.ops.slick.check()
-kinds = {(i.obj_name, i.kind) for i in bpy.context.window_manager.slick_check.issues}
-check(("Wall", "DATA_NAME") in kinds, "mesh name mismatch found")
-check(("Pillar", "SCALE") in kinds, "unapplied scale found")
-check(("Beam", "ROTATION") in kinds, "unapplied rotation found")
-check(("Crate", "EMPTY_SLOTS") in kinds, "empty material slot found")
-check(("Plank", "UVS") in kinds, "missing UV map found")
-check(not any(o == "Good" for o, _ in kinds), "no false alarm on clean asset")
-
-res = bpy.ops.slick.export()
-check(res == {"CANCELLED"} and not os.path.isdir(os.path.join(TMP, "export_checks")),
-      "export stopped while issues exist")
-check(bpy.ops.slick.export(skip_check=True) == {"FINISHED"}, "export anyway works")
-
-height_before = scaled.dimensions.z
-bpy.ops.slick.fix_issue(index=-1)
-check(bad_name.data.name == "Wall", "fix renames mesh to object name")
-check(tuple(scaled.scale) == (1, 1, 1) and abs(scaled.dimensions.z - height_before) < 1e-5,
-      "fix applies scale and keeps size")
-check(rotated.rotation_euler.z == 0, "fix applies rotation")
-check(len(slots.material_slots) == 0, "fix removes empty slot")
-remaining = {(i.obj_name, i.kind) for i in bpy.context.window_manager.slick_check.issues}
-check(remaining == {("Plank", "UVS")}, f"only unfixable issue left ({remaining})")
-
-shared = add_cube("Twin", (15, 0, 0))
-shared.data = bad_name.data
-select(shared)
-bpy.ops.slick.check()
-bpy.ops.slick.fix_issue(index=-1)
-check(bad_name.data.name == "Wall", "shared mesh is not renamed")
-
-other = bpy.data.meshes.new("Door")
-door = add_cube("Door", (18, 0, 0))
-door.data.name = "Cube.123"
-select(door)
-bpy.ops.slick.check()
-bpy.ops.slick.fix_issue(index=-1)
-check(door.data.name == "Door", "rename wins over an existing mesh with that name")
-
-box1 = add_cube("Box", (0, 5, 0)); box1.data.name = "Box"
-box2 = add_cube("box", (3, 5, 0)); box2.data.name = "box"
-select(box1, box2)
-bpy.ops.slick.check()
-check(any(i.kind == "FILE_CLASH" for i in bpy.context.window_manager.slick_check.issues),
-      "file name clash found")
-
 print("\n== file name safety ==")
 evil = add_cube("../../evil:name*", (0, 0, 0))
 s.file_format = "OBJ"
-s.check_before_export = False
-out = os.path.join(TMP, "export_checks")
+
 select(evil)
 bpy.ops.slick.export()
 check(not os.path.exists(os.path.join(TMP, "evil_name_.obj")), "no path traversal")
