@@ -69,16 +69,13 @@ class SLICK_PT_export(bpy.types.Panel):
 
 
 LABEL_WIDTH = 0.28
-SECTION_GAP = 1.5
+SECTION_GAP = 0.8
 def _section(layout, title, icon):
-    """A collapsible section with its own highlighted header bar.
-
-    Returns the body column, or None while the section is folded.
-    """
+    """A card with a highlighted title bar on top."""
     layout.separator(factor=SECTION_GAP)
-    header, body = layout.panel(f"slick_export_{title.lower()}", default_closed=False)
-    header.label(text=title, icon=icon)
-    return body.column() if body is not None else None
+    card = layout.box()
+    card.box().label(text=title, icon=icon)
+    return card.column()
 
 
 def _field(col, label, data, prop, op=None, icon=None, expand=False):
