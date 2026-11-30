@@ -41,7 +41,7 @@ class SLICK_PT_export(bpy.types.Panel):
         if col:
             _field(col, "Format", s, "file_format")
             _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
-            _field(col, "Folder", s, "directory", "slick.open_folder", "FILEBROWSER")
+            _field(col, "Folder", s, "directory")
 
         col = _section(layout, "Assets", "OBJECT_DATA")
         if col:
