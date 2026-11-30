@@ -8,7 +8,8 @@ Works with Blender 4.2 and newer, tested on 5.3.
 
 | Tool | What it does |
 |---|---|
-| [Slick Export](addons/slick_export) | Exports every selected asset to its own file at the world origin, using your own export presets |
+| [Slick EXPORT](addons/slick_export) | Exports every selected asset to its own file at the world origin, using your own export presets |
+| [Slick PREP](addons/slick_prep) | Lists everything that could go wrong with your assets before export, and fixes most of it in one click |
 
 ## Install
 
@@ -50,6 +51,7 @@ GitHub Actions runs the tests in Blender, publishes a release and updates the ex
 ```
 pip install -r requirements-test.txt
 python tests/test_slick_export.py
+python tests/test_slick_prep.py
 ```
 
 Build the archives and index locally:

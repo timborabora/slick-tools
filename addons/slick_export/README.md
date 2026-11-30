@@ -1,8 +1,8 @@
-# Slick Export
+# Slick EXPORT
 
 Select your assets, click once, and each one lands in its own file, centred at the world origin. Your scene stays exactly as it was.
 
-Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
+Find it in the 3D Viewport sidebar (`N`) under the **Slick EXPORT** tab.
 
 ## Features
 
@@ -38,6 +38,6 @@ Untick *Only changed* to force a full export.
 
 ## Good to know
 
-- Presets are read, never run as code. The file path and the "selected only" option are always set by Slick Export.
+- Presets are read, never run as code. The file path and the "selected only" option are always set by Slick EXPORT.
 - Assets with an animated position are exported where they are, with a note in the report.
 - Objects in excluded collections can't be exported and are listed in the report.

@@ -1,4 +1,4 @@
-"""Headless tests for Slick Export.
+"""Headless tests for Slick EXPORT.
 
 Run with the bpy module:   python tests/test_slick_export.py
 or with Blender:            blender -b --factory-startup --python tests/test_slick_export.py

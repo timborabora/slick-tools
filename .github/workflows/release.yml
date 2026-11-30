@@ -30,7 +30,8 @@ jobs:
       - name: System libraries for Blender
         run: sudo apt-get update -q && sudo apt-get install -yq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
       - run: pip install -r requirements-test.txt
-      - run: python tests/test_slick_export.py
+      - name: Run tests
+        run: for f in tests/test_*.py; do python "$f" || exit 1; done
 
   release:
     needs: test

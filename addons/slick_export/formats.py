@@ -1,7 +1,7 @@
 """Exporter definitions for every supported file format.
 
 Each entry knows its operator, the preset folder Blender uses for it,
-and which operator settings Slick Export has to control itself.
+and which operator settings Slick EXPORT has to control itself.
 """
 
 import bpy
@@ -65,7 +65,7 @@ FORMATS = {
                   forced={"visible_objects_only": False}),
 }
 
-# Options a preset must never override: Slick Export sets them per asset.
+# Options a preset must never override: Slick EXPORT sets them per asset.
 NEVER_FROM_PRESET = {"filepath", "check_existing", "filter_glob", "directory", "filename"}
 
 

@@ -1,4 +1,4 @@
-"""Slick Export: export each selected asset at the world origin with your own presets.
+"""Slick EXPORT: export each selected asset at the world origin with your own presets.
 
 Part of Slick Tools.
 """

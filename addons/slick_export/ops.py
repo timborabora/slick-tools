@@ -25,7 +25,7 @@ def _run(op, context, objects):
         op.report({"WARNING"}, text)
     seconds = time.perf_counter() - start
     level = {"ERROR"} if report.failed else {"INFO"}
-    op.report(level, f"Slick Export: {report.summary()} in {seconds:.1f} s")
+    op.report(level, f"Slick EXPORT: {report.summary()} in {seconds:.1f} s")
     return {"FINISHED"}
 
 
@@ -149,7 +149,7 @@ def _update_now(repo_index, old_version):
             bpy.ops.extensions.repo_sync_all("EXEC_DEFAULT", use_active_only=True)
             bpy.ops.extensions.package_upgrade_all("EXEC_DEFAULT", use_active_only=True)
     except RuntimeError as exc:
-        _popup("Slick Export", f"Update failed: {str(exc).strip().splitlines()[-1]}", "ERROR")
+        _popup("Slick EXPORT", f"Update failed: {str(exc).strip().splitlines()[-1]}", "ERROR")
         return None
     finally:
         try:
@@ -159,9 +159,9 @@ def _update_now(repo_index, old_version):
 
     new_version = _installed_version()
     if new_version and new_version != old_version:
-        _popup("Slick Export", f"Updated to {new_version}", "CHECKMARK")
+        _popup("Slick EXPORT", f"Updated to {new_version}", "CHECKMARK")
     else:
-        _popup("Slick Export", f"Up to date ({old_version})", "CHECKMARK")
+        _popup("Slick EXPORT", f"Up to date ({old_version})", "CHECKMARK")
     return None
 
 

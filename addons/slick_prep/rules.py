@@ -1,0 +1,463 @@
+"""Every check Slick PREP runs, and how to fix it.
+
+All mesh checks read the mesh data straight into NumPy arrays, so a check
+over hundreds of thousands of faces stays well under a second.
+"""
+
+import re
+
+import bmesh
+import bpy
+import numpy as np
+
+ERROR, WARNING, INFO = "ERROR", "WARNING", "INFO"
+SEVERITY_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
+
+MERGE_DISTANCE = 0.0001      # 0.1 mm
+COLLAPSED_AREA = 1e-10       # m²
+
+_GEOMETRY = {"MESH", "CURVE", "SURFACE", "FONT", "META"}
+_TRANSFORMABLE = _GEOMETRY | {"ARMATURE"}
+
+
+class Rule:
+    def __init__(self, rule_id, label, category, severity, scan, domain=None,
+                 fix=None, fix_label="", safe=False):
+        self.id = rule_id
+        self.label = label
+        self.category = category
+        self.severity = severity
+        self.scan = scan            # (obj, MeshCache) -> (count, indices or None)
+        self.domain = domain        # "VERT", "EDGE", "FACE" or None for object-level
+        self.fix = fix              # (context, obj) -> error text or ""
+        self.fix_label = fix_label
+        self.safe = safe            # part of "Fix All Safe"
+
+
+# --------------------------------------------------------------------------
+# Mesh data cache: each array is read once per mesh and check run
+# --------------------------------------------------------------------------
+
+class MeshCache:
+    def __init__(self, mesh):
+        self.mesh = mesh
+        self._arrays = {}
+        self._bm = None
+
+    def array(self, coll_name, prop, comps, dtype):
+        key = (coll_name, prop)
+        if key not in self._arrays:
+            coll = getattr(self.mesh, coll_name)
+            arr = np.empty(len(coll) * comps, dtype=dtype)
+            if len(coll):
+                coll.foreach_get(prop, arr)
+            self._arrays[key] = arr.reshape(-1, comps) if comps > 1 else arr
+        return self._arrays[key]
+
+    @property
+    def loop_vert(self):
+        return self.array("loops", "vertex_index", 1, np.int32)
+
+    @property
+    def loop_edge(self):
+        return self.array("loops", "edge_index", 1, np.int32)
+
+    @property
+    def poly_start(self):
+        return self.array("polygons", "loop_start", 1, np.int32)
+
+    @property
+    def poly_total(self):
+        return self.array("polygons", "loop_total", 1, np.int32)
+
+    @property
+    def edge_verts(self):
+        return self.array("edges", "vertices", 2, np.int32)
+
+    def bm(self):
+        if self._bm is None:
+            self._bm = bmesh.new()
+            self._bm.from_mesh(self.mesh)
+            self._bm.verts.ensure_lookup_table()
+        return self._bm
+
+    def free(self):
+        if self._bm is not None:
+            self._bm.free()
+            self._bm = None
+
+
+NONE = (0, None)
+
+
+def _hit(indices):
+    indices = np.asarray(indices, dtype=np.int32)
+    return (len(indices), indices) if len(indices) else NONE
+
+
+def _mesh(obj):
+    return obj.data if obj.type == "MESH" else None
+
+
+# --------------------------------------------------------------------------
+# Names
+# --------------------------------------------------------------------------
+
+_SUFFIX = re.compile(r"\.\d{3,}$")
+_JUNK = re.compile(
+    r"^(cube|plane|sphere|uv ?sphere|ico ?sphere|cylinder|cone|torus|circle|grid|monkey|suzanne|"
+    r"mesh|object|default|untitled|empty|geometry|node|"
+    r"polysurface\d*|p(cube|plane|cylinder|sphere|cone|torus)\d*|box\d{3}|object\d{3})$",
+    re.IGNORECASE)
+
+
+def scan_data_name(obj, cache):
+    if obj.type in _TRANSFORMABLE and obj.data is not None and obj.data.name != obj.name:
+        return 1, None
+    return NONE
+
+
+def fix_data_name(context, obj):
+    data = obj.data
+    if data.users > 1:
+        return f"Mesh “{data.name}” is shared by {data.users} objects"
+    if hasattr(data, "rename"):
+        data.rename(obj.name, mode="ALWAYS")
+    else:
+        data.name = obj.name
+    return ""
+
+
+def scan_suffix(obj, cache):
+    return (1, None) if _SUFFIX.search(obj.name) else NONE
+
+
+def fix_suffix(context, obj):
+    base = _SUFFIX.sub("", obj.name)
+    if base in bpy.data.objects:
+        return f"“{base}” is already taken"
+    obj.name = base
+    return ""
+
+
+def scan_junk(obj, cache):
+    return (1, None) if _JUNK.match(_SUFFIX.sub("", obj.name)) else NONE
+
+
+# --------------------------------------------------------------------------
+# Transforms
+# --------------------------------------------------------------------------
+
+def _scale_state(obj):
+    if obj.type not in _TRANSFORMABLE:
+        return None
+    s = obj.scale
+    if any(v < 0 for v in s):
+        return "NEGATIVE"
+    if max(s) - min(s) > 1e-4:
+        return "NONUNIFORM"
+    if abs(s.x - 1.0) > 1e-4:
+        return "UNAPPLIED"
+    return None
+
+
+def scan_negative_scale(obj, cache):
+    return (1, None) if _scale_state(obj) == "NEGATIVE" else NONE
+
+
+def scan_nonuniform_scale(obj, cache):
+    return (1, None) if _scale_state(obj) == "NONUNIFORM" else NONE
+
+
+def scan_unapplied_scale(obj, cache):
+    return (1, None) if _scale_state(obj) == "UNAPPLIED" else NONE
+
+
+def scan_rotation(obj, cache):
+    if obj.type in _TRANSFORMABLE and obj.matrix_basis.to_quaternion().angle > 1e-5:
+        return 1, None
+    return NONE
+
+
+def _apply(context, obj, scale=False, rotation=False):
+    if obj.data is not None and obj.data.users > 1:
+        return "Mesh is shared with other objects"
+    view_layer = context.view_layer
+    if obj not in set(view_layer.objects):
+        return "Not in the current view layer"
+    hidden = obj.hide_get(view_layer=view_layer)
+    try:
+        if hidden:
+            obj.hide_set(False, view_layer=view_layer)
+        with context.temp_override(selected_editable_objects=[obj], active_object=obj, object=obj):
+            bpy.ops.object.transform_apply(location=False, rotation=rotation, scale=scale,
+                                           properties=False)
+        return ""
+    except RuntimeError as exc:
+        return str(exc).strip().splitlines()[-1]
+    finally:
+        if hidden:
+            obj.hide_set(True, view_layer=view_layer)
+
+
+def fix_scale(context, obj):
+    return _apply(context, obj, scale=True)
+
+
+def fix_rotation(context, obj):
+    return _apply(context, obj, rotation=True)
+
+
+# --------------------------------------------------------------------------
+# Geometry
+# --------------------------------------------------------------------------
+
+def scan_collapsed_faces(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return NONE
+    area = cache.array("polygons", "area", 1, np.float32)
+    return _hit(np.flatnonzero(area < COLLAPSED_AREA))
+
+
+def scan_doubles(obj, cache):
+    me = _mesh(obj)
+    if me is None or len(me.vertices) < 2:
+        return NONE
+    bm = cache.bm()
+    found = bmesh.ops.find_doubles(bm, verts=bm.verts, dist=MERGE_DISTANCE)["targetmap"]
+    return _hit(sorted(v.index for v in found))
+
+
+def scan_loose_verts(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.vertices):
+        return NONE
+    used = np.zeros(len(me.vertices), dtype=bool)
+    if len(me.edges):
+        used[cache.edge_verts.ravel()] = True
+    return _hit(np.flatnonzero(~used))
+
+
+def scan_loose_edges(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.edges):
+        return NONE
+    faces_per_edge = np.bincount(cache.loop_edge, minlength=len(me.edges))
+    return _hit(np.flatnonzero(faces_per_edge == 0))
+
+
+def scan_non_manifold(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return NONE
+    faces_per_edge = np.bincount(cache.loop_edge, minlength=len(me.edges))
+    return _hit(np.flatnonzero(faces_per_edge > 2))
+
+
+def scan_ngons(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return NONE
+    return _hit(np.flatnonzero(cache.poly_total > 4))
+
+
+def scan_inconsistent_normals(obj, cache):
+    """Faces whose winding disagrees with a neighbour across a shared edge."""
+    me = _mesh(obj)
+    if me is None or len(me.polygons) < 2:
+        return NONE
+    start, total = cache.poly_start, cache.poly_total
+    loop_vert, loop_edge = cache.loop_vert, cache.loop_edge
+    n_loops = len(loop_vert)
+
+    loop_poly = np.repeat(np.arange(len(start), dtype=np.int32), total)
+    nxt = np.arange(1, n_loops + 1, dtype=np.int32)
+    last = start + total - 1
+    nxt[last] = start                          # wrap around inside each face
+    loop_from = loop_vert
+    loop_to = loop_vert[nxt]
+
+    order = np.argsort(loop_edge, kind="stable")
+    edges_sorted = loop_edge[order]
+    counts = np.bincount(edges_sorted, minlength=len(me.edges))
+    manifold = np.flatnonzero(counts == 2)
+    if not len(manifold):
+        return NONE
+    first = np.searchsorted(edges_sorted, manifold)
+    a, b = order[first], order[first + 1]
+    # Consistent neighbours walk a shared edge in opposite directions.
+    bad = (loop_from[a] == loop_from[b]) & (loop_to[a] == loop_to[b])
+    if not bad.any():
+        return NONE
+    faces = np.unique(np.concatenate([loop_poly[a[bad]], loop_poly[b[bad]]]))
+    return _hit(faces)
+
+
+def _bmesh_fix(obj, operation):
+    me = _mesh(obj)
+    if me is None:
+        return "Not a mesh"
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(me)
+        operation(bm)
+        bm.to_mesh(me)
+        me.update()
+    finally:
+        bm.free()
+    return ""
+
+
+def fix_collapsed(context, obj):
+    return _bmesh_fix(obj, lambda bm: bmesh.ops.dissolve_degenerate(
+        bm, dist=1e-6, edges=bm.edges[:]))
+
+
+def fix_doubles(context, obj):
+    return _bmesh_fix(obj, lambda bm: bmesh.ops.remove_doubles(
+        bm, verts=bm.verts[:], dist=MERGE_DISTANCE))
+
+
+def fix_loose_verts(context, obj):
+    return _bmesh_fix(obj, lambda bm: bmesh.ops.delete(
+        bm, geom=[v for v in bm.verts if not v.link_edges], context="VERTS"))
+
+
+def fix_loose_edges(context, obj):
+    def operation(bm):
+        loose = [e for e in bm.edges if not e.link_faces]
+        ends = {v for e in loose for v in e.verts}
+        bmesh.ops.delete(bm, geom=loose, context="EDGES_FACES")
+        # Vertices only held by those edges would become loose vertices.
+        leftover = [v for v in ends if v.is_valid and not v.link_edges]
+        if leftover:
+            bmesh.ops.delete(bm, geom=leftover, context="VERTS")
+    return _bmesh_fix(obj, operation)
+
+
+def fix_ngons(context, obj):
+    return _bmesh_fix(obj, lambda bm: bmesh.ops.triangulate(
+        bm, faces=[f for f in bm.faces if len(f.verts) > 4],
+        quad_method="BEAUTY", ngon_method="BEAUTY"))
+
+
+def fix_normals(context, obj):
+    return _bmesh_fix(obj, lambda bm: bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]))
+
+
+# --------------------------------------------------------------------------
+# UVs and materials
+# --------------------------------------------------------------------------
+
+def scan_missing_uv(obj, cache):
+    me = _mesh(obj)
+    if me is not None and len(me.polygons) and not len(me.uv_layers):
+        return 1, None
+    return NONE
+
+
+def _used_slots(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return set()
+    return set(np.unique(cache.array("polygons", "material_index", 1, np.int32)).tolist())
+
+
+def scan_no_material(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return NONE
+    if not any(slot.material for slot in obj.material_slots):
+        return 1, None
+    return NONE
+
+
+def scan_empty_slots(obj, cache):
+    if _mesh(obj) is None or not any(slot.material for slot in obj.material_slots):
+        return NONE  # "No material" covers objects without any material
+    empty = [i for i, slot in enumerate(obj.material_slots) if slot.material is None]
+    return (len(empty), None) if empty else NONE
+
+
+def fix_empty_slots(context, obj):
+    used = _used_slots(obj, MeshCache(obj.data))
+    skipped = 0
+    for i in reversed(range(len(obj.material_slots))):
+        if obj.material_slots[i].material is not None:
+            continue
+        if i in used:
+            skipped += 1
+            continue
+        _remove_slot(context, obj, i)
+    return f"{skipped} empty slot(s) still have faces assigned" if skipped else ""
+
+
+def scan_unused_slots(obj, cache):
+    if _mesh(obj) is None or len(obj.material_slots) < 2:
+        return NONE
+    used = _used_slots(obj, cache)
+    unused = [i for i, slot in enumerate(obj.material_slots)
+              if slot.material is not None and i not in used]
+    return (len(unused), None) if unused else NONE
+
+
+def fix_unused_slots(context, obj):
+    used = _used_slots(obj, MeshCache(obj.data))
+    for i in reversed(range(len(obj.material_slots))):
+        if obj.material_slots[i].material is not None and i not in used:
+            _remove_slot(context, obj, i)
+    return ""
+
+
+def _remove_slot(context, obj, index):
+    obj.active_material_index = index
+    with context.temp_override(object=obj, active_object=obj):
+        bpy.ops.object.material_slot_remove()
+
+
+# --------------------------------------------------------------------------
+# The list, in display order
+# --------------------------------------------------------------------------
+
+RULES = [
+    # Names
+    Rule("DATA_NAME", "Mesh name differs", "Names", WARNING, scan_data_name,
+         fix=fix_data_name, fix_label="Rename the mesh to the object's name", safe=True),
+    Rule("SUFFIX", "Duplicate suffix (.001)", "Names", WARNING, scan_suffix,
+         fix=fix_suffix, fix_label="Remove the suffix if the name is free", safe=True),
+    Rule("JUNK_NAME", "Default or import name", "Names", WARNING, scan_junk),
+    # Transforms
+    Rule("NEGATIVE_SCALE", "Negative scale", "Transform", ERROR, scan_negative_scale,
+         fix=fix_scale, fix_label="Apply the scale (normals stay correct)", safe=True),
+    Rule("NONUNIFORM_SCALE", "Non-uniform scale", "Transform", WARNING, scan_nonuniform_scale,
+         fix=fix_scale, fix_label="Apply the scale", safe=True),
+    Rule("UNAPPLIED_SCALE", "Unapplied scale", "Transform", WARNING, scan_unapplied_scale,
+         fix=fix_scale, fix_label="Apply the scale", safe=True),
+    Rule("ROTATION", "Unapplied rotation", "Transform", WARNING, scan_rotation,
+         fix=fix_rotation, fix_label="Apply the rotation", safe=True),
+    # Geometry
+    Rule("COLLAPSED", "Collapsed faces", "Geometry", ERROR, scan_collapsed_faces, "FACE",
+         fix=fix_collapsed, fix_label="Dissolve faces without area"),
+    Rule("DOUBLES", "Overlapping vertices", "Geometry", WARNING, scan_doubles, "VERT",
+         fix=fix_doubles, fix_label="Merge vertices closer than 0.1 mm"),
+    Rule("LOOSE_VERTS", "Loose vertices", "Geometry", WARNING, scan_loose_verts, "VERT",
+         fix=fix_loose_verts, fix_label="Delete vertices without edges", safe=True),
+    Rule("LOOSE_EDGES", "Loose edges", "Geometry", WARNING, scan_loose_edges, "EDGE",
+         fix=fix_loose_edges, fix_label="Delete edges without faces", safe=True),
+    Rule("NON_MANIFOLD", "Edges with 3+ faces", "Geometry", WARNING, scan_non_manifold, "EDGE"),
+    Rule("NGONS", "N-gons", "Geometry", WARNING, scan_ngons, "FACE",
+         fix=fix_ngons, fix_label="Triangulate faces with more than 4 corners"),
+    Rule("NORMALS", "Inconsistent normals", "Geometry", WARNING, scan_inconsistent_normals,
+         "FACE", fix=fix_normals, fix_label="Recalculate normals to point outside"),
+    # UVs
+    Rule("MISSING_UV", "No UV map", "UVs", ERROR, scan_missing_uv),
+    # Materials
+    Rule("NO_MATERIAL", "No material", "Materials", WARNING, scan_no_material),
+    Rule("EMPTY_SLOTS", "Empty material slots", "Materials", WARNING, scan_empty_slots,
+         fix=fix_empty_slots, fix_label="Remove empty slots", safe=True),
+    Rule("UNUSED_SLOTS", "Unused material slots", "Materials", INFO, scan_unused_slots,
+         fix=fix_unused_slots, fix_label="Remove slots no face uses", safe=True),
+]
+
+BY_ID = {rule.id: rule for rule in RULES}

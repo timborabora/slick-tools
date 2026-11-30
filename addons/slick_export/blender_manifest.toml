@@ -1,8 +1,8 @@
 schema_version = "1.0.0"
 
 id = "slick_export"
-version = "1.2.1"
-name = "Slick Export"
+version = "1.2.2"
+name = "Slick EXPORT"
 tagline = "Export selected assets at the world origin with your own presets"
 maintainer = "Slick Tools"
 type = "add-on"

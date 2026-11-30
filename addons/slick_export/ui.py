@@ -21,8 +21,8 @@ VERSION = _read_version()
 class SLICK_PT_export(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Slick Export"
-    bl_label = "Slick Export"
+    bl_category = "Slick EXPORT"
+    bl_label = "Slick EXPORT"
 
     def draw(self, context):
         s = context.scene.slick_export
@@ -31,7 +31,7 @@ class SLICK_PT_export(bpy.types.Panel):
         layout.use_property_decorate = False
 
         row = layout.box().row()
-        row.label(text="Slick Export")
+        row.label(text="Slick EXPORT")
         version = row.row(align=True)
         version.alignment = "RIGHT"
         version.label(text=f"v{VERSION}" if VERSION else "")
@@ -69,7 +69,7 @@ class SLICK_PT_export(bpy.types.Panel):
 
 
 LABEL_WIDTH = 0.28
-SECTION_GAP = 0.8
+SECTION_GAP = 0.3
 def _section(layout, title, icon):
     """A card with a highlighted title bar on top."""
     layout.separator(factor=SECTION_GAP)
