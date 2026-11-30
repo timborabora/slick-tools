@@ -1,35 +1,43 @@
 # Slick Export
 
-Exportiert jedes ausgewählte Asset als eigene Datei. Vor dem Export wird es auf 0,0,0 geschoben, danach wieder zurück. An der Szene ändert sich nichts.
+Select your assets, click once, and each one lands in its own file, centred at the world origin. Your scene stays exactly as it was.
 
-Zu finden im 3D-Viewport: Seitenleiste (`N`) › Tab **Slick**.
+Find it in the 3D Viewport sidebar (`N`) under the **Slick** tab.
 
-## Einstellungen
+## Features
 
-| Feld | Bedeutung |
+- **Any format:** FBX, glTF, OBJ, USD, STL, PLY and Alembic.
+- **Your presets:** pick any export preset you already have. No need to set the same options twice.
+- **Hierarchies stay together:** a parent and all its children become one file. Select a child and the whole asset comes along.
+- **Clean pivots:** move the object origin or the bottom centre of the asset to 0,0,0, or keep the world position.
+- **Only what changed:** unchanged assets are skipped, so large batches finish in seconds.
+- **One-click re-export:** sends the last batch again, whatever is selected right now.
+- **Works on every machine:** settings are saved in the .blend, and `//export/` paths are relative to it.
+
+## Settings
+
+| Setting | Description |
 |---|---|
-| Format | FBX, glTF, OBJ, USD, STL, PLY oder Alembic |
-| Preset | Deine Blender-Export-Presets für dieses Format. *Exporter defaults* nimmt Blenders Standardwerte |
-| Folder | Zielordner. `//export/` liegt neben der .blend und funktioniert so auf jedem Rechner |
-| File name | Vorlage für den Dateinamen. Platzhalter: `{name}`, `{collection}`, `{blend}`. Beispiel: `SM_{name}` |
-| Group | **Hierarchy:** oberster Parent mit allen Children = 1 Datei. **Objects:** jedes Objekt einzeln. **Collection:** jede Collection = 1 Datei |
-| Pivot | **Object origin:** der Origin landet auf 0,0,0. **Bottom center:** die Unterseite der Bounding Box landet mittig auf 0,0,0, praktisch für Props. **Keep position:** keine Verschiebung |
-| Only changed | Überspringt Assets, die sich seit dem letzten Export nicht geändert haben |
-| Expand to top parent | Ist nur ein Child ausgewählt, wird trotzdem die ganze Hierarchie exportiert |
-| Include hidden children | Exportiert auch ausgeblendete Children mit, z. B. `UCX_`-Collision |
+| Format | File type to export |
+| Preset | Export preset for that format, or the exporter's defaults |
+| Folder | Where files go. `//` means next to the .blend file |
+| File name | Name template with `{name}`, `{collection}` and `{blend}`, e.g. `SM_{name}` |
+| Group | **Hierarchy:** one file per top parent. **Objects:** one file per object. **Collection:** one file per collection |
+| Pivot | **Object origin**, **Bottom center** or **Keep position** |
+| Only changed | Skip assets that haven't changed since their last export |
+| Expand to top parent | Export the whole hierarchy when only a child is selected |
+| Include hidden children | Also export hidden children, such as `UCX_` collision meshes |
 
-**Re-Export** exportiert dieselben Objekte wie beim letzten Klick auf *Export*, egal was gerade ausgewählt ist. Die Liste wird in der .blend gespeichert.
+## How change detection works
 
-## So funktioniert „Only changed“
+Each export writes a `slick_manifest.json` into the export folder. It holds a fingerprint per asset, built from the final geometry including modifiers, UVs and attributes, material names, bones, keyframes and the export settings.
 
-Für jedes Asset bildet Slick Export einen Fingerabdruck aus der fertigen Geometrie (inklusive Modifier), den UVs und Attributen, den Materialnamen, Bones, Keyframes und den Exporteinstellungen. Er landet in `slick_manifest.json` im Exportordner.
+If any of that changes, or the file is missing, the asset is exported again. Moving an asset around the scene does not count as a change, since it is placed at the origin anyway.
 
-Ändert sich etwas davon, wird neu exportiert. Fehlt die Datei im Ordner, ebenfalls. Nur die Position des Roots zählt nicht, weil sie beim Export ohnehin auf 0,0,0 gesetzt wird.
+Untick *Only changed* to force a full export.
 
-Falls du sicher alles neu haben willst: Haken bei *Only changed* raus.
+## Good to know
 
-## Gut zu wissen
-
-- Presets werden gelesen, aber nie als Code ausgeführt. Dateipfad und „Nur Auswahl“ setzt Slick Export immer selbst.
-- Ist die Position eines Roots animiert, wird das Asset an seiner Stelle exportiert, mit Hinweis im Report.
-- Objekte in ausgeschlossenen Collections können nicht exportiert werden und werden im Report genannt.
+- Presets are read, never run as code. The file path and the "selected only" option are always set by Slick Export.
+- Assets with an animated position are exported where they are, with a note in the report.
+- Objects in excluded collections can't be exported and are listed in the report.

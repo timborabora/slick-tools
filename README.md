@@ -1,61 +1,64 @@
 # Slick Addons
 
-Meine Blender-Addons für einen schnelleren Workflow. Getestet mit Blender 5.3, läuft ab 4.2.
+Small Blender add-ons that take the busywork out of an asset pipeline. Install once, and every workstation stays up to date on its own.
 
-| Addon | Was es macht |
+Works with Blender 4.2 and newer, tested on 5.3.
+
+## Add-ons
+
+| Add-on | What it does |
 |---|---|
-| [Slick Export](addons/slick_export) | Exportiert jedes ausgewählte Asset als eigene Datei auf 0,0,0, mit deinen Export-Presets |
+| [Slick Export](addons/slick_export) | Exports every selected asset to its own file at the world origin, using your own export presets |
 
-## Auf einer Workstation einrichten
+## Install
 
-Einmal pro Rechner:
+Do this once per machine:
 
-1. Blender öffnen, **Edit › Preferences › Get Extensions**.
-2. Oben rechts im Dropdown **Repositories › + › Add Remote Repository**.
-3. Als URL eintragen:
+1. In Blender, open **Edit › Preferences › Get Extensions**.
+2. Open the **Repositories** dropdown in the top right, click **+** and choose **Add Remote Repository**.
+3. Paste this URL:
    ```
    https://github.com/timborabora/slick-tools/releases/download/extensions/index.json
    ```
-4. **Check for Updates on Startup** anhaken.
-5. Danach tauchen die Slick-Addons in der Liste auf und lassen sich mit einem Klick installieren.
+4. Tick **Check for Updates on Startup**.
+5. Install any Slick add-on from the list.
 
-Neue Versionen meldet Blender ab dann beim Start von selbst.
+New versions show up in Blender automatically from then on.
 
-## Neue Version veröffentlichen
+## Shared presets
 
-1. Code ändern.
-2. In der `blender_manifest.toml` des Addons die `version` hochzählen, z. B. `1.0.0` → `1.0.1`.
-3. Auf `main` pushen.
+Blender keeps export presets per machine. To have the same presets everywhere, either:
 
-GitHub testet das Addon in Blender 5.3, baut die ZIP, legt ein Release an und aktualisiert die `index.json`. Ohne neue Versionsnummer wird nur getestet.
+- **Ship them with the add-on.** Put preset files in `addons/slick_export/presets/<operator>/`, for example `presets/export_scene.fbx/Unreal.py`, then release a new version.
+- **Use a synced folder.** Set *Shared preset folder* in the add-on preferences. Presets found there take priority over local ones.
 
-## Presets auf allen Rechnern
-
-Export-Presets speichert Blender pro Rechner. Damit sie überall gleich sind, gibt es zwei Wege:
-
-- **Mit dem Addon ausliefern:** Preset-Dateien nach `addons/slick_export/presets/<operator>/` kopieren, also z. B. `presets/export_scene.fbx/Unreal.py`. Version hochzählen, pushen, fertig.
-- **Geteilter Ordner:** In den Addon-Einstellungen unter *Shared preset folder* einen Ordner angeben, der ohnehin synchronisiert wird. Presets von dort haben Vorrang vor lokalen.
-
-Deine vorhandenen Presets liegen hier:
+Blender's own preset folders:
 
 - Windows: `%APPDATA%\Blender Foundation\Blender\5.3\scripts\presets\operator\`
 - Linux: `~/.config/blender/5.3/scripts/presets/operator/`
 - macOS: `~/Library/Application Support/Blender/5.3/scripts/presets/operator/`
 
-## Entwicklung
+## Releasing
 
-Tests laufen ohne Blender-Oberfläche:
+1. Raise `version` in the add-on's `blender_manifest.toml`, e.g. `1.0.0` → `1.0.1`.
+2. Push to `main`.
+
+GitHub Actions runs the tests in Blender, publishes a release and updates the extension index. Pushes without a version change are only tested.
+
+## Development
 
 ```
 pip install -r requirements-test.txt
 python tests/test_slick_export.py
 ```
 
-ZIP und Index lokal bauen:
+Build the archives and index locally:
 
 ```
 python tools/build.py zips
 python tools/build.py index --base-url https://github.com/timborabora/slick-tools/releases/download
 ```
 
-Lizenz: GPL-3.0-or-later, wie Blender selbst.
+## License
+
+GPL-3.0-or-later, same as Blender.
