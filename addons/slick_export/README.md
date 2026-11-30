@@ -13,6 +13,7 @@ Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
 - **Only what changed:** unchanged assets are skipped, so large batches finish in seconds.
 - **One-click re-export:** sends the last batch again, whatever is selected right now.
 - **Works on every machine:** settings are saved in the .blend, and `//export/` paths are relative to it.
+- **One-click updates:** the globe button next to the version checks for a new release and installs it, no restart needed.
 
 ## Settings
 

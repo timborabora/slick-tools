@@ -32,9 +32,10 @@ class SLICK_PT_export(bpy.types.Panel):
 
         row = layout.box().row()
         row.label(text="Slick Export")
-        version = row.row()
+        version = row.row(align=True)
         version.alignment = "RIGHT"
         version.label(text=f"v{VERSION}" if VERSION else "")
+        version.operator("slick.check_updates", text="", icon="INTERNET", emboss=False)
 
         col = _section(layout, "Output")
         _field(col, "Format", s, "file_format")
