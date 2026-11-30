@@ -23,7 +23,7 @@ class SLICK_PT_export(bpy.types.Panel):
         _field(col, "Name", s, "name_template")
 
         col = _section(layout, "Assets")
-        _field(col, "Group", s, "mode", expand=True)
+        _field(col, "Group", s, "mode")
         _field(col, "Pivot", s, "pivot")
 
         col = _section(layout, "Options")
