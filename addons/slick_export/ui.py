@@ -8,29 +8,25 @@ class SLICK_PT_export(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "Slick Export"
     bl_label = "Slick Export"
+    bl_options = {"HIDE_HEADER"}  # the tab already says "Slick Export"
 
     def draw(self, context):
         s = context.scene.slick_export
         layout = self.layout
-        layout.use_property_split = True
+        layout.use_property_split = False
         layout.use_property_decorate = False
 
-        col = layout.column()
-        col.prop(s, "file_format")
-        row = col.row(align=True)
-        row.prop(s, "preset_choice", text="Preset")
-        row.operator("slick.refresh_presets", text="", icon="FILE_REFRESH")
+        col = _section(layout, "Output")
+        _field(col, "Format", s, "file_format")
+        _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
+        _field(col, "Folder", s, "directory", "slick.open_folder", "FILE_FOLDER")
+        _field(col, "Name", s, "name_template")
 
-        row = col.row(align=True)
-        row.prop(s, "directory")
-        row.operator("slick.open_folder", text="", icon="FILE_FOLDER")
-        col.prop(s, "name_template")
+        col = _section(layout, "Assets")
+        _field(col, "Group", s, "mode", expand=True)
+        _field(col, "Pivot", s, "pivot")
 
-        col.separator()
-        col.prop(s, "mode")
-        col.prop(s, "pivot")
-
-        col.separator()
+        col = _section(layout, "Options")
         col.prop(s, "only_changed")
         if s.mode == "HIERARCHY":
             col.prop(s, "expand_to_top_root")
@@ -40,12 +36,34 @@ class SLICK_PT_export(bpy.types.Panel):
         layout.separator()
         count = _asset_count(context, s)
         big = layout.column(align=True)
-        big.scale_y = 1.4
+        big.scale_y = 1.5
         label = f"Export {count} Asset{'s' if count != 1 else ''}" if count else "Export Selected"
         big.operator("slick.export", text=label, icon="EXPORT")
         remembered = sum(1 for i in s.last_export if i.obj)
-        big.operator("slick.reexport", text=f"Re-Export ({remembered} objects)" if remembered
-                     else "Re-Export", icon="FILE_REFRESH")
+        row = layout.row()
+        row.operator("slick.reexport", text=f"Re-Export Last ({remembered})" if remembered
+                     else "Re-Export Last", icon="FILE_REFRESH")
+
+
+LABEL_WIDTH = 0.28
+
+
+def _section(layout, title):
+    """A boxed group with a small left-aligned heading."""
+    box = layout.box()
+    col = box.column(align=False)
+    col.label(text=title)
+    return col
+
+
+def _field(col, label, data, prop, op=None, icon=None, expand=False):
+    """Label on the left, value filling the rest of the row."""
+    split = col.split(factor=LABEL_WIDTH, align=True)
+    split.label(text=label)
+    row = split.row(align=True)
+    row.prop(data, prop, text="", expand=expand)
+    if op:
+        row.operator(op, text="", icon=icon)
 
 
 def _asset_count(context, settings):
