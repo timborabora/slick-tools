@@ -1,13 +1,28 @@
+import os
+import tomllib
+
 import bpy
 
 from . import core
+
+
+def _read_version():
+    path = os.path.join(os.path.dirname(__file__), "blender_manifest.toml")
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh).get("version", "")
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+
+
+VERSION = _read_version()
 
 
 class SLICK_PT_export(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "Slick Export"
-    bl_label = "Export"
+    bl_label = "Slick Export"
 
     def draw(self, context):
         s = context.scene.slick_export
@@ -15,10 +30,16 @@ class SLICK_PT_export(bpy.types.Panel):
         layout.use_property_split = False
         layout.use_property_decorate = False
 
+        row = layout.box().row()
+        row.label(text="Slick Export")
+        version = row.row()
+        version.alignment = "RIGHT"
+        version.label(text=f"v{VERSION}" if VERSION else "")
+
         col = _section(layout, "Output")
         _field(col, "Format", s, "file_format")
         _field(col, "Preset", s, "preset_choice", "slick.refresh_presets", "FILE_REFRESH")
-        _field(col, "Folder", s, "directory", "slick.open_folder", "FILE_FOLDER")
+        _field(col, "Folder", s, "directory", "slick.open_folder", "FILEBROWSER")
         _field(col, "Name", s, "name_template")
 
         col = _section(layout, "Assets")
