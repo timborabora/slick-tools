@@ -4,7 +4,7 @@ id = "slick_export"
 version = "1.0.0"
 name = "Slick Export"
 tagline = "Export selected assets at the world origin with your own presets"
-maintainer = "Slick Addons"
+maintainer = "Slick Tools"
 type = "add-on"
 
 website = "https://github.com/timborabora/slick-tools"

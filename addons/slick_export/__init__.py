@@ -1,6 +1,6 @@
 """Slick Export: export each selected asset at the world origin with your own presets.
 
-Part of Slick Addons.
+Part of Slick Tools.
 """
 
 from . import ops, props, ui

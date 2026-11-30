@@ -1,4 +1,4 @@
-"""Build Blender extension ZIPs and the repository index for Slick Addons.
+"""Build Blender extension ZIPs and the repository index for Slick Tools.
 
     python tools/build.py zips
     python tools/build.py index --base-url https://github.com/<user>/slick-tools/releases/download

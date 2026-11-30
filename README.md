@@ -1,12 +1,12 @@
-# Slick Addons
+# Slick Tools
 
 Small Blender add-ons that take the busywork out of an asset pipeline. Install once, and every workstation stays up to date on its own.
 
 Works with Blender 4.2 and newer, tested on 5.3.
 
-## Add-ons
+## Tools
 
-| Add-on | What it does |
+| Tool | What it does |
 |---|---|
 | [Slick Export](addons/slick_export) | Exports every selected asset to its own file at the world origin, using your own export presets |
 
@@ -21,7 +21,7 @@ Do this once per machine:
    https://github.com/timborabora/slick-tools/releases/download/extensions/index.json
    ```
 4. Tick **Check for Updates on Startup**.
-5. Install any Slick add-on from the list.
+5. Install any Slick tool from the list.
 
 New versions show up in Blender automatically from then on.
 
