@@ -7,8 +7,7 @@ class SLICK_PT_export(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "Slick Export"
-    bl_label = "Slick Export"
-    bl_options = {"HIDE_HEADER"}  # the tab already says "Slick Export"
+    bl_label = "Export"
 
     def draw(self, context):
         s = context.scene.slick_export
