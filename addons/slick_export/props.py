@@ -73,6 +73,18 @@ class SLICK_ExportSettings(bpy.types.PropertyGroup):
         name="Expand to top parent", default=True,
         description="If only a child is selected, export the whole hierarchy it belongs to")
     last_export: CollectionProperty(type=SLICK_ExportedObject)
+    prep_check: EnumProperty(
+        name="PREP check", default="BLOCK",
+        description="Check the assets with Slick PREP before exporting (needs Slick PREP)",
+        items=[
+            ("BLOCK", "Block on errors", "Stop the export when PREP finds errors; warnings pass"),
+            ("WARN", "Warn only", "Export anyway and list the problems in the report"),
+            ("OFF", "Off", "Don't check"),
+        ])
+    prep_autofix: BoolProperty(
+        name="Fix safe issues first", default=False,
+        description="Run Slick PREP's Fix All Safe on the assets before exporting: names, "
+                    "transforms, loose geometry and material slots")
 
 
 classes = (SLICK_ExportedObject, SLICK_ExportSettings)

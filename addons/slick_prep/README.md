@@ -46,6 +46,10 @@ Open a line to see the objects one by one, each with the same buttons.
 
 ✓ = included in **Fix All Safe**.
 
+## With Slick EXPORT
+
+Slick EXPORT can run these checks on every export, stop on errors and apply *Fix All Safe* first. See the [Slick EXPORT readme](../slick_export#working-with-slick-prep).
+
 ## Good to know
 
 - Shared meshes are never renamed or transformed, since that would change other objects too.

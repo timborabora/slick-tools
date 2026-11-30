@@ -3,7 +3,7 @@ import tomllib
 
 import bpy
 
-from . import core
+from . import core, prep_link
 
 
 def _read_version():
@@ -56,12 +56,19 @@ class SLICK_PT_export(bpy.types.Panel):
             if s.mode != "OBJECTS":
                 col.prop(s, "include_hidden")
 
+        if prep_link.api() is not None:
+            _draw_prep(layout, context, s)
+
         layout.separator(factor=SECTION_GAP * 1.5)
         count = _asset_count(context, s)
         big = layout.column(align=True)
         big.scale_y = 1.5
         label = f"Export {count} Asset{'s' if count != 1 else ''}" if count else "Export Selected"
         big.operator("slick.export", text=label, icon="EXPORT")
+        if prep_link.status["blocked"] and prep_link.api() is not None:
+            row = layout.row()
+            row.alert = True
+            row.operator("slick.export", text="Export Anyway", icon="ERROR").skip_prep = True
         remembered = sum(1 for i in s.last_export if i.obj)
         row = layout.row()
         row.operator("slick.reexport", text=f"Re-Export Last ({remembered})" if remembered
@@ -69,6 +76,42 @@ class SLICK_PT_export(bpy.types.Panel):
 
 
 LABEL_WIDTH = 0.28
+
+
+def _draw_prep(layout, context, s):
+    col = _section(layout, "Slick PREP", "VIEWZOOM")
+    _field(col, "Check", s, "prep_check")
+    col.prop(s, "prep_autofix")
+
+    selected = context.selected_objects
+    status = prep_link.status
+    current = None
+    if selected and len(selected) <= 2000:
+        current = prep_link.key_for(prep_link.export_objects(context, selected, s))
+
+    row = col.row(align=True)
+    if not current:
+        row.label(text="Select assets to check", icon="INFO")
+    elif status["key"] != current:
+        row.label(text="Not checked yet", icon="QUESTION")
+    else:
+        row.alert = status["errors"] > 0
+        if status["errors"]:
+            icon = "CANCEL"
+        elif status["warnings"]:
+            icon = "ERROR"
+        else:
+            icon = "CHECKMARK"
+        parts = []
+        for key, word in (("errors", "error"), ("warnings", "warning")):
+            if status[key]:
+                parts.append(f"{status[key]} {word}{'s' if status[key] != 1 else ''}")
+        row.label(text=(" · ".join(parts) or "All good") + f"  ({status['time']})", icon=icon)
+    tools = row.row(align=True)
+    tools.alignment = "RIGHT"
+    tools.alert = False
+    tools.operator("slick.prep_check", text="", icon="VIEWZOOM")
+    tools.operator("slick.prep_check", text="", icon="WINDOW").show = True
 SECTION_GAP = 0.3
 def _section(layout, title, icon):
     """A card with a highlighted title bar on top."""

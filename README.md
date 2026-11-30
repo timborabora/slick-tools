@@ -52,6 +52,7 @@ GitHub Actions runs the tests in Blender, publishes a release and updates the ex
 pip install -r requirements-test.txt
 python tests/test_slick_export.py
 python tests/test_slick_prep.py
+python tests/test_integration.py
 ```
 
 Build the archives and index locally:

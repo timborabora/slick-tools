@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "slick_prep"
-version = "1.0.0"
+version = "1.1.0"
 name = "Slick PREP"
 tagline = "Find and fix asset problems before they reach the engine"
 maintainer = "Slick Tools"

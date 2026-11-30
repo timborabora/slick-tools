@@ -3,11 +3,50 @@ import time
 
 import bpy
 
-from . import core, presets
+from . import core, prep_link, presets
 
 
-def _run(op, context, objects):
+def _prep_gate(op, context, objects, settings):
+    """Run Slick PREP before exporting, if it's enabled. Returns False to stop."""
+    prep = prep_link.api()
+    if prep is None or (settings.prep_check == "OFF" and not settings.prep_autofix):
+        return True
+    targets = prep_link.export_objects(context, objects, settings)
+    if not targets:
+        return True
+
+    if settings.prep_autofix:
+        fixed, errors = prep.fix_safe(context, targets)
+        if fixed:
+            op.report({"INFO"}, f"Slick PREP fixed {fixed} issue{'s' if fixed != 1 else ''}")
+        for text in errors[:5]:
+            op.report({"WARNING"}, f"Slick PREP: {text}")
+
+    if settings.prep_check == "OFF":
+        prep_link.forget()
+        return True
+
+    summary = prep.check(context, targets)
+    blocked = settings.prep_check == "BLOCK" and summary.errors > 0
+    prep_link.remember(targets, summary, blocked)
+    if blocked:
+        op.report({"ERROR"}, f"Export stopped: Slick PREP found {summary.errors} "
+                             f"error{'s' if summary.errors != 1 else ''}")
+        return False
+    if summary.errors or summary.warnings:
+        shown = [l for l in summary.lines if l[0] in {"ERROR", "WARNING"}]
+        for _sev, label, name, count in shown[:5]:
+            op.report({"WARNING"}, f"Slick PREP: {name}: {label} ({count})")
+        if len(shown) > 5:
+            op.report({"WARNING"}, f"Slick PREP: {len(shown) - 5} more, see the PREP tab")
+    return True
+
+
+def _run(op, context, objects, skip_prep=False):
     settings = context.scene.slick_export
+    if not skip_prep and not _prep_gate(op, context, objects, settings):
+        return {"CANCELLED"}
+    prep_link.status["blocked"] = False
     report = core.Report()
     start = time.perf_counter()
     try:
@@ -45,10 +84,12 @@ class SLICK_OT_export(bpy.types.Operator):
     def poll(cls, context):
         return bool(context.selected_objects)
 
+    skip_prep: bpy.props.BoolProperty(options={"SKIP_SAVE", "HIDDEN"})
+
     def execute(self, context):
         objects = list(context.selected_objects)
         _remember(context.scene.slick_export, objects)
-        return _run(self, context, objects)
+        return _run(self, context, objects, self.skip_prep)
 
 
 class SLICK_OT_reexport(bpy.types.Operator):
@@ -61,18 +102,45 @@ class SLICK_OT_reexport(bpy.types.Operator):
     def poll(cls, context):
         return any(item.obj for item in context.scene.slick_export.last_export)
 
+    skip_prep: bpy.props.BoolProperty(options={"SKIP_SAVE", "HIDDEN"})
+
     def execute(self, context):
         objects = _last_objects(context)
         if not objects:
             self.report({"WARNING"}, "The last exported objects no longer exist")
             return {"CANCELLED"}
-        return _run(self, context, objects)
+        return _run(self, context, objects, self.skip_prep)
 
 
 def _last_objects(context):
     scene_objects = set(context.scene.objects)
     return [i.obj for i in context.scene.slick_export.last_export
             if i.obj is not None and i.obj in scene_objects]
+
+
+class SLICK_OT_prep_check(bpy.types.Operator):
+    bl_idname = "slick.prep_check"
+    bl_label = "Check with Slick PREP"
+    bl_description = "Check the assets that would be exported with Slick PREP"
+
+    show: bpy.props.BoolProperty(options={"SKIP_SAVE", "HIDDEN"})
+
+    @classmethod
+    def poll(cls, context):
+        return prep_link.api() is not None and bool(context.selected_objects)
+
+    def execute(self, context):
+        prep = prep_link.api()
+        settings = context.scene.slick_export
+        targets = prep_link.export_objects(context, list(context.selected_objects), settings)
+        if not targets:
+            self.report({"WARNING"}, "Nothing to check")
+            return {"CANCELLED"}
+        summary = prep.check(context, targets)
+        prep_link.remember(targets, summary)
+        if self.show:
+            prep.show_panel(context)
+        return {"FINISHED"}
 
 
 class SLICK_OT_refresh_presets(bpy.types.Operator):
@@ -185,7 +253,7 @@ class SLICK_OT_check_updates(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (SLICK_OT_export, SLICK_OT_reexport, SLICK_OT_refresh_presets, SLICK_OT_open_folder,
+classes = (SLICK_OT_export, SLICK_OT_reexport, SLICK_OT_prep_check, SLICK_OT_refresh_presets, SLICK_OT_open_folder,
            SLICK_OT_check_updates)
 
 
