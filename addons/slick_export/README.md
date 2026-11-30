@@ -2,7 +2,7 @@
 
 Select your assets, click once, and each one lands in its own file, centred at the world origin. Your scene stays exactly as it was.
 
-Find it in the 3D Viewport sidebar (`N`) under the **Slick** tab.
+Find it in the 3D Viewport sidebar (`N`) under the **Slick Export** tab.
 
 ## Features
 
