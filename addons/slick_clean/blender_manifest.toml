@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "slick_clean"
-version = "1.1.0"
+version = "1.2.0"
 name = "Slick CLEAN"
 tagline = "One safe button for cleaner meshes, plus what to look at"
 maintainer = "Slick Tools"

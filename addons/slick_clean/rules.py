@@ -431,6 +431,29 @@ def scan_straight(obj, cache):
     return _hit(hits)
 
 
+def _hidden(obj, cache):
+    if not hasattr(cache, "hidden_result"):
+        from . import hidden
+        bm = cache.bm()
+        found, partly = hidden.find(bm, obj.data.materials)
+        cache.hidden_result = ([f.index for f in found], [f.index for f in partly])
+    return cache.hidden_result
+
+
+def scan_hidden(obj, cache):
+    me = _mesh(obj)
+    if me is None or len(me.polygons) < 2:
+        return NONE
+    return _hit(sorted(_hidden(obj, cache)[0]))
+
+
+def scan_partly_hidden(obj, cache):
+    me = _mesh(obj)
+    if me is None or len(me.polygons) < 2:
+        return NONE
+    return _hit(sorted(_hidden(obj, cache)[1]))
+
+
 def fix_with_clean(context, obj):
     from .cleaner import clean_objects
     report = clean_objects(context, [obj])
@@ -453,6 +476,8 @@ RULES = [
          fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("INTERIOR", "Interior faces", "Geometry", WARNING, scan_interior, "FACE",
          fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
+    Rule("HIDDEN", "Hidden faces inside another part", "Geometry", WARNING, scan_hidden, "FACE",
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("DOUBLES", "Overlapping vertices", "Geometry", WARNING, scan_doubles, "VERT",
          fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("STRAIGHT", "Extra vertices on straight edges", "Geometry", INFO, scan_straight, "VERT",
@@ -474,6 +499,7 @@ RULES = [
          fix=fix_rotation, fix_label="Apply the rotation"),
     Rule("MISSING_UV", "No UV map", "UVs", ERROR, scan_missing_uv),
     Rule("NO_MATERIAL", "No material", "Materials", WARNING, scan_no_material),
+    Rule("PARTLY_HIDDEN", "Partly hidden faces", "Geometry", INFO, scan_partly_hidden, "FACE"),
     Rule("NON_MANIFOLD", "Edges with 3+ faces", "Geometry", WARNING, scan_non_manifold, "EDGE"),
     Rule("NGONS", "N-gons", "Geometry", INFO, scan_ngons, "FACE",
          fix=fix_ngons, fix_label="Triangulate faces with more than 4 corners"),

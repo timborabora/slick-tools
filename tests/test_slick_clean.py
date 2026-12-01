@@ -260,6 +260,73 @@ run("clean")
 check(len(bs.data.vertices) == 4 and any(e.use_seam for e in bs.data.edges),
       "seam survives when the vertex between two seam edges is removed")
 
+print("\n== hidden faces ==")
+
+
+def box(x0, y0, z0, size):
+    """Corners and outward faces of an axis-aligned box."""
+    co = [(x0 + dx * size, y0 + dy * size, z0 + dz * size)
+          for dx in (0, 1) for dy in (0, 1) for dz in (0, 1)]
+    return co, _box_faces(list(range(8)))
+
+
+def boxes(name, *specs, materials=None):
+    verts, faces = [], []
+    for spec in specs:
+        co, fs = box(*spec)
+        off = len(verts)
+        verts += co
+        faces += [tuple(i + off for i in f) for f in fs]
+    return from_pydata(name, verts, faces)
+
+
+fresh()
+# Small cube poking out of a big one, like the screenshot: its -x face is inside.
+poke = boxes("Poke", (-1, -1, -1, 2), (0.5, -0.25, -0.25, 1))
+r = run()
+check(r.get("HIDDEN", {}).get("Poke") == 1, f"face inside the big cube found ({r.get('HIDDEN')})")
+check(r.get("PARTLY_HIDDEN", {}).get("Poke") == 5,
+      f"four side faces and the pierced outer face partly hidden ({r.get('PARTLY_HIDDEN')})")
+run("clean")
+check(len(poke.data.polygons) == 11, f"only the hidden face removed ({len(poke.data.polygons)} faces)")
+check(bpy.context.window_manager.slick_clean.last_clean.lines
+      and any(l.name == "Hidden faces removed" and l.count == 1
+              for l in bpy.context.window_manager.slick_clean.last_clean.lines),
+      "stats show the hidden face")
+
+fresh()
+inner = boxes("Nested", (-1, -1, -1, 2), (-0.25, -0.25, -0.25, 0.5))
+run("clean")
+check(len(inner.data.polygons) == 6 and len(inner.data.vertices) == 8,
+      "cube fully inside another disappears completely")
+
+fresh()
+touch = boxes("Touch", (-1, -1, -1, 2), (0.5, -0.25, -0.25, 0.5))
+run("clean")
+on_surface = [p for p in touch.data.polygons if abs(p.center.x - 1) < 1e-6 and abs(p.center.y) < 0.5]
+check(len(touch.data.polygons) == 11 and len(on_surface) == 2,
+      "inner face removed, face lying on the outer surface stays")
+
+fresh()
+glass = boxes("Glass", (-1, -1, -1, 2), (-0.25, -0.25, -0.25, 0.5))
+glass.data.materials[0].diffuse_color[3] = 0.5
+run("clean")
+check(len(glass.data.polygons) == 12, "nothing removed inside a see-through part")
+
+fresh()
+outer_obj = boxes("Outer", (-1, -1, -1, 2))
+inner_obj = boxes("Inner", (-0.25, -0.25, -0.25, 0.5))
+run("clean")
+check(len(inner_obj.data.polygons) == 6, "separate objects are never touched")
+
+fresh()
+# Open container (missing a face): can't hide anything.
+co, fs = box(-1, -1, -1, 2)
+co2, fs2 = box(-0.25, -0.25, -0.25, 0.5)
+openbox = from_pydata("Open", co + co2, fs[:5] + [tuple(i + 8 for i in f) for f in fs2])
+run("clean")
+check(len(openbox.data.polygons) == 11, "nothing hidden inside an open part")
+
 print("\n== transforms are only listed ==")
 fresh()
 tall = cube("Tall"); tall.scale = (1, 1, 3)
@@ -300,6 +367,14 @@ t0 = time.perf_counter(); run(); t_check = time.perf_counter() - t0
 t0 = time.perf_counter(); run("clean"); t_clean = time.perf_counter() - t0
 print(f"  {len(big.data.polygons):,} faces: check {t_check:.2f} s, clean {t_clean:.2f} s")
 check(t_check < 5 and t_clean < 15, "dense mesh in reasonable time")
+
+fresh()
+specs = [(x * 1.5, y * 1.5, 0, 1) for x in range(25) for y in range(25)]
+specs += [(x * 1.5 + 0.25, y * 1.5 + 0.25, 0.25, 0.5) for x in range(25) for y in range(25)]
+many = boxes("Bolts", *specs)
+t0 = time.perf_counter(); run("clean"); t_many = time.perf_counter() - t0
+print(f"  {len(specs)} parts: clean {t_many:.2f} s, {len(many.data.polygons)} faces left")
+check(len(many.data.polygons) == 625 * 6 and t_many < 20, "many parts: inner cubes removed quickly")
 
 print("\n" + ("ALL TESTS PASSED" if not failures else f"{len(failures)} FAILED"))
 sys.exit(1 if failures else 0)

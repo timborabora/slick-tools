@@ -21,6 +21,7 @@ STEPS = [
     ("collapsed", "Collapsed faces removed"),
     ("duplicates", "Faces lying on each other removed"),
     ("interior", "Interior faces removed"),
+    ("hidden", "Hidden faces removed"),
     ("straight", "Extra vertices on straight edges removed"),
     ("loose", "Loose vertices and edges removed"),
     ("normals", "Faces turned to match their neighbours"),
@@ -102,6 +103,7 @@ def _clean_mesh(mesh, report):
         c["collapsed"] += _remove_collapsed(bm)
         c["duplicates"] += _remove_stacked_faces(bm)
         c["interior"] += _remove_interior(bm)
+        c["hidden"] += _remove_hidden(bm, mesh.materials)
         c["straight"] += _remove_straight_verts(bm)
         c["loose"] += _remove_loose(bm)
         c["normals"] += _fix_normals(bm)
@@ -171,6 +173,15 @@ def _same_winding(a, b):
         return False
     start = b.index(a[0])
     return all(a[i] == b[(start + i) % len(b)] for i in range(len(a)))
+
+
+def _remove_hidden(bm, materials):
+    """Faces fully inside another closed, opaque part of the same mesh."""
+    from . import hidden
+    faces, _partly = hidden.find(bm, materials)
+    if faces:
+        bmesh.ops.delete(bm, geom=faces, context="FACES_ONLY")
+    return len(faces)
 
 
 def _remove_interior(bm):

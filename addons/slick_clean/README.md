@@ -10,6 +10,7 @@ Pick a **Scope** (selected, visible or all) and press **Clean**. It only does wh
 
 - **Normals:** faces that point the wrong way are turned to match their neighbours. Closed parts point outward; open parts like cards keep the direction most of their faces already have.
 - **Interior faces:** walls inside a mesh are removed.
+- **Hidden faces:** faces that sit completely inside another closed part of the same mesh are removed, like the back of a small box pushed into a bigger one. Only when the outer part is closed and not see-through, and never across separate objects.
 - **Faces lying on each other:** copies are removed, and two faces pressed together (like two boxes touching) disappear. A two-sided card keeps one side.
 - **Overlapping vertices** closer than 0.1 mm are merged.
 - **Collapsed faces** without any area are removed.
@@ -31,6 +32,7 @@ After every Clean or **Check Only**, the panel lists what is left:
 | Negative scale | Error | Apply scale |
 | No material | Warning | – |
 | Edges with 3+ faces | Warning | – |
+| Partly hidden faces (stick halfway into another part) | Note | – |
 | Non-uniform or unapplied scale | Note | Apply scale |
 | Unapplied rotation | Note | Apply rotation |
 | N-gons | Note | Triangulate |
