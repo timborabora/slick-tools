@@ -77,7 +77,7 @@ def _draw():
     from .rules import BY_ID
 
     wm = bpy.context.window_manager
-    state = getattr(wm, "slick_prep", None)
+    state = getattr(wm, "slick_clean", None)
     if state is None or not state.ran:
         return
     active = [r for r in state.results if r.highlight and BY_ID[r.rule].domain]

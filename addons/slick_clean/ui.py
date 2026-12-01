@@ -3,7 +3,7 @@ import bpy
 from . import updater
 from .rules import BY_ID, ERROR, INFO, WARNING
 
-TOOL_NAME = "Slick PREP"
+TOOL_NAME = "Slick CLEAN"
 VERSION = updater.installed_version()
 LABEL_WIDTH = 0.28
 SECTION_GAP = 0.3
@@ -12,7 +12,7 @@ MAX_OBJECTS_SHOWN = 25
 SEVERITY_ICON = {ERROR: "CANCEL", WARNING: "ERROR", INFO: "INFO"}
 
 
-class SLICKPREP_PT_main(bpy.types.Panel):
+class SLICKCLEAN_PT_main(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = TOOL_NAME
@@ -22,32 +22,33 @@ class SLICKPREP_PT_main(bpy.types.Panel):
         layout = self.layout
         layout.use_property_split = False
         layout.use_property_decorate = False
-        settings = context.scene.slick_prep
-        state = context.window_manager.slick_prep
+        settings = context.scene.slick_clean
+        state = context.window_manager.slick_clean
 
         row = layout.box().row()
         row.label(text=TOOL_NAME)
         version = row.row(align=True)
         version.alignment = "RIGHT"
         version.label(text=f"v{VERSION}" if VERSION else "")
-        version.operator("slick_prep.check_updates", text="", icon="INTERNET", emboss=False)
+        version.operator("slick_clean.check_updates", text="", icon="INTERNET", emboss=False)
 
-        col = _section(layout, "Check", "VIEWZOOM")
+        col = _section(layout, "Clean", "BRUSH_DATA")
         split = col.split(factor=LABEL_WIDTH, align=True)
         split.label(text="Scope")
         split.prop(settings, "scope", text="")
-        buttons = col.row(align=True)
-        buttons.scale_y = 1.3
-        buttons.operator("slick_prep.check", text="Check", icon="VIEWZOOM")
-        fix_all = buttons.row(align=True)
-        fix_all.enabled = state.ran and any(
-            BY_ID[r.rule].safe and BY_ID[r.rule].fix for r in state.results)
-        fix_all.operator("slick_prep.fix", text="Fix All Safe", icon="TOOL_SETTINGS")
+        big = col.column(align=True)
+        big.scale_y = 1.5
+        big.operator("slick_clean.clean", text="Clean", icon="BRUSH_DATA")
+        col.operator("slick_clean.check", text="Check Only", icon="VIEWZOOM")
 
         if state.ran:
             _draw_summary(col, state)
-            if state.results:
-                _draw_results(layout, state)
+            cleanable = [r for r in state.results if BY_ID[r.rule].clean]
+            to_look = [r for r in state.results if not BY_ID[r.rule].clean]
+            if cleanable:
+                _draw_results(layout, cleanable, "Clean will fix", "BRUSH_DATA")
+            if to_look:
+                _draw_results(layout, to_look, "Worth a look", "HIDE_OFF")
 
 
 def _draw_summary(col, state):
@@ -66,12 +67,12 @@ def _draw_summary(col, state):
     sub = row.row()
     sub.alignment = "RIGHT"
     sub.label(text=state.time)
-    sub.operator("slick_prep.clear", text="", icon="X", emboss=False)
+    sub.operator("slick_clean.clear", text="", icon="X", emboss=False)
 
 
-def _draw_results(layout, state):
-    col = _section(layout, "Results", "PRESET")
-    for result in state.results:
+def _draw_results(layout, results, title, icon):
+    col = _section(layout, title, icon)
+    for result in results:
         rule = BY_ID[result.rule]
         card = col.box()
         row = card.row(align=True)
@@ -104,13 +105,13 @@ def _tool_buttons(row, rule, result, obj_name=""):
     if result is not None and rule.domain:
         row.prop(result, "highlight", text="", toggle=True,
                  icon="HIDE_OFF" if result.highlight else "HIDE_ON")
-    op = row.operator("slick_prep.select_objects", text="", icon="RESTRICT_SELECT_OFF")
+    op = row.operator("slick_clean.select_objects", text="", icon="RESTRICT_SELECT_OFF")
     op.rule, op.obj_name = rule.id, obj_name
     if rule.domain:
-        op = row.operator("slick_prep.select_elements", text="", icon="EDITMODE_HLT")
+        op = row.operator("slick_clean.select_elements", text="", icon="EDITMODE_HLT")
         op.rule, op.obj_name = rule.id, obj_name
     if rule.fix:
-        op = row.operator("slick_prep.fix", text="", icon="TOOL_SETTINGS")
+        op = row.operator("slick_clean.fix", text="", icon="TOOL_SETTINGS")
         op.rule, op.obj_name = rule.id, obj_name
     else:
         row.label(text="", icon="BLANK1")
@@ -124,8 +125,8 @@ def _section(layout, title, icon):
 
 
 def register():
-    bpy.utils.register_class(SLICKPREP_PT_main)
+    bpy.utils.register_class(SLICKCLEAN_PT_main)
 
 
 def unregister():
-    bpy.utils.unregister_class(SLICKPREP_PT_main)
+    bpy.utils.unregister_class(SLICKCLEAN_PT_main)

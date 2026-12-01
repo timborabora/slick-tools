@@ -1,9 +1,9 @@
 schema_version = "1.0.0"
 
-id = "slick_prep"
-version = "1.1.0"
-name = "Slick PREP"
-tagline = "Find and fix asset problems before they reach the engine"
+id = "slick_clean"
+version = "1.0.0"
+name = "Slick CLEAN"
+tagline = "One safe button for cleaner meshes, plus what to look at"
 maintainer = "Slick Tools"
 type = "add-on"
 

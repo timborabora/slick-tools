@@ -4,7 +4,7 @@ import os
 
 import bpy
 
-TOOL_NAME = "Slick PREP"
+TOOL_NAME = "Slick CLEAN"
 
 
 def own_repo():
@@ -66,8 +66,8 @@ def _update_now(repo_index, old_version):
     return None
 
 
-class SLICKPREP_OT_check_updates(bpy.types.Operator):
-    bl_idname = "slick_prep.check_updates"
+class SLICKCLEAN_OT_check_updates(bpy.types.Operator):
+    bl_idname = "slick_clean.check_updates"
     bl_label = "Check for Updates"
     bl_description = "Look for a new version of the Slick tools and install it right away"
 
@@ -87,8 +87,8 @@ class SLICKPREP_OT_check_updates(bpy.types.Operator):
 
 
 def register():
-    bpy.utils.register_class(SLICKPREP_OT_check_updates)
+    bpy.utils.register_class(SLICKCLEAN_OT_check_updates)
 
 
 def unregister():
-    bpy.utils.unregister_class(SLICKPREP_OT_check_updates)
+    bpy.utils.unregister_class(SLICKCLEAN_OT_check_updates)

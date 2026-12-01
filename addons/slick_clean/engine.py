@@ -61,7 +61,7 @@ def rerun(context):
 
 
 def _store(context, found, n_objects, seconds):
-    state = context.window_manager.slick_prep
+    state = context.window_manager.slick_clean
     keep = {r.rule: (r.expanded, r.highlight) for r in state.results}
     state.results.clear()
     ordered = sorted(found, key=lambda rid: (SEVERITY_ORDER[BY_ID[rid].severity],
@@ -83,7 +83,7 @@ def _store(context, found, n_objects, seconds):
 
 
 def clear(context):
-    state = context.window_manager.slick_prep
+    state = context.window_manager.slick_clean
     state.results.clear()
     state.ran = False
     elements.clear()
@@ -91,10 +91,19 @@ def clear(context):
     highlight.rebuild()
 
 
+def clean(context, objects):
+    """Run the Clean button on these objects, then check them again."""
+    from .cleaner import clean_objects
+    ensure_object_mode(context)
+    report = clean_objects(context, list(objects))
+    run(context, list(objects))
+    return report
+
+
 def fix(context, rule_ids, obj_name=None):
     """Fix the given rules (on one object, or on all affected ones)."""
     ensure_object_mode(context)
-    state = context.window_manager.slick_prep
+    state = context.window_manager.slick_clean
     fixed, errors = 0, []
     done_meshes = set()
     for item in list(state.results):
@@ -126,7 +135,7 @@ def fix(context, rule_ids, obj_name=None):
 
 def select_objects(context, rule_id, obj_name=None):
     ensure_object_mode(context)
-    state = context.window_manager.slick_prep
+    state = context.window_manager.slick_clean
     names = []
     for item in state.results:
         if item.rule == rule_id:

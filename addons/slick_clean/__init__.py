@@ -1,4 +1,4 @@
-"""Slick PREP: lists everything that could go wrong with your assets before export.
+"""Slick CLEAN: one safe button that makes an asset cleaner, plus a list of what to look at.
 
 Part of Slick Tools.
 """

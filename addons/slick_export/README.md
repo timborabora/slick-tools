@@ -28,18 +28,18 @@ Find it in the 3D Viewport sidebar (`N`) under the **Slick EXPORT** tab.
 | Expand to top parent | Export the whole hierarchy when only a child is selected |
 | Include hidden children | Also export hidden children, such as `UCX_` collision meshes. Off by default |
 
-## Working with Slick PREP
+## Working with Slick CLEAN
 
-With [Slick PREP](../slick_prep) installed, a **Slick PREP** card appears in the panel:
+With [Slick CLEAN](../slick_clean) installed, a **Slick CLEAN** card appears in the panel:
 
 | Setting | What it does |
 |---|---|
-| Check | **Block on errors** (default): stop the export when PREP finds errors, let warnings through. **Warn only**: export and list the problems in the report. **Off**: no check |
-| Fix safe issues first | Runs PREP's *Fix All Safe* on the assets before exporting: mesh names, transforms, loose geometry, material slots |
+| Clean before export | Presses Clean for the assets before exporting (on by default). Only changes that never alter how an asset looks |
+| Stop on errors | Stops the export when errors are left, like a missing UV map or negative scale (on by default) |
 
-Below that, a status line shows the result for the assets you're about to export. The magnifier checks again, the window button checks and jumps to the PREP tab with the full list. If an export is blocked, **Export Anyway** skips the check once.
+A status line shows the result for the assets you're about to export. The magnifier checks again, the window button checks and jumps to the CLEAN tab. If an export is stopped, **Export Anyway** skips the check once.
 
-Without Slick PREP, none of this shows up and Slick EXPORT works on its own.
+Without Slick CLEAN, none of this shows up and Slick EXPORT works on its own.
 
 ## How change detection works
 

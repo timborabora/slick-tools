@@ -1,21 +1,21 @@
-"""Optional link to Slick PREP. Everything here is skipped when PREP isn't enabled."""
+"""Optional link to Slick CLEAN. Everything here is skipped when CLEAN isn't enabled."""
 
 import sys
 import time
 
 from . import core
 
-# Last PREP result, so the panel can show it without checking on every redraw.
+# Last CLEAN check result, so the panel can show it without checking on every redraw.
 status = {"key": None, "errors": 0, "warnings": 0, "notes": 0, "time": "", "blocked": False}
 
 
 def api():
-    """Slick PREP's interface module, or None when PREP isn't enabled."""
+    """Slick CLEAN's interface module, or None when CLEAN isn't enabled."""
     for name, module in list(sys.modules.items()):
-        if not name.endswith("slick_prep.api"):
+        if not name.endswith("slick_clean.api"):
             continue
         try:
-            if getattr(module, "API_VERSION", 0) >= 1 and module.is_enabled():
+            if getattr(module, "API_VERSION", 0) >= 2 and module.is_enabled():
                 return module
         except Exception:  # a half-unloaded add-on must never break the export panel
             continue

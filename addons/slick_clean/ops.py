@@ -2,34 +2,62 @@ import bpy
 from bpy.props import StringProperty
 
 from . import engine
-from .rules import BY_ID, RULES
+from .rules import BY_ID
 
 
 def _plural(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
-class SLICKPREP_OT_check(bpy.types.Operator):
-    bl_idname = "slick_prep.check"
+class SLICKCLEAN_OT_check(bpy.types.Operator):
+    bl_idname = "slick_clean.check"
     bl_label = "Check"
     bl_description = "Look for problems in the chosen scope"
 
     def execute(self, context):
         engine.ensure_object_mode(context)
-        objects = engine.scope_objects(context, context.scene.slick_prep.scope)
+        objects = engine.scope_objects(context, context.scene.slick_clean.scope)
         if not objects:
             self.report({"WARNING"}, "Nothing to check in this scope")
             return {"CANCELLED"}
         found = engine.run(context, objects)
         n = sum(sum(v.values()) for v in found.values())
-        state = context.window_manager.slick_prep
+        state = context.window_manager.slick_clean
         self.report({"INFO"}, f"{_plural(len(objects), 'object')} checked, "
                               f"{_plural(n, 'issue')} in {state.seconds:.2f} s")
         return {"FINISHED"}
 
 
-class SLICKPREP_OT_fix(bpy.types.Operator):
-    bl_idname = "slick_prep.fix"
+class SLICKCLEAN_OT_clean(bpy.types.Operator):
+    bl_idname = "slick_clean.clean"
+    bl_label = "Clean"
+    bl_description = ("Make the meshes cleaner without changing how they look: fix normals, "
+                      "remove interior and stacked faces, merge overlapping vertices, remove "
+                      "loose and collapsed geometry and extra vertices on straight edges, "
+                      "rename meshes to their object. Safe to press any time")
+    bl_options = {"UNDO"}
+
+    def execute(self, context):
+        objects = engine.scope_objects(context, context.scene.slick_clean.scope)
+        meshes = [o for o in objects if o.type == "MESH"]
+        if not meshes:
+            self.report({"WARNING"}, "No meshes in this scope")
+            return {"CANCELLED"}
+        report = engine.clean(context, meshes)
+        for name, reason in report.skipped[:5]:
+            self.report({"WARNING"}, f"{name}: {reason}")
+        if not report.total:
+            self.report({"INFO"}, "Already clean")
+            return {"FINISHED"}
+        saved = report.tris_before - report.tris_after
+        tris = f", {saved:,} tris fewer" if saved > 0 else ""
+        self.report({"INFO"}, f"Cleaned {_plural(report.meshes, 'mesh')}: "
+                              f"{_plural(report.total, 'fix')}{tris}")
+        return {"FINISHED"}
+
+
+class SLICKCLEAN_OT_fix(bpy.types.Operator):
+    bl_idname = "slick_clean.fix"
     bl_label = "Fix"
     bl_options = {"UNDO"}
 
@@ -38,16 +66,14 @@ class SLICKPREP_OT_fix(bpy.types.Operator):
 
     @classmethod
     def description(cls, context, props):
-        if not props.rule:
-            return "Fix everything that can't break the asset: names, transforms, " \
-                   "loose geometry and material slots"
         rule = BY_ID.get(props.rule)
         target = f" on {props.obj_name}" if props.obj_name else ""
         return (rule.fix_label + target) if rule else ""
 
     def execute(self, context):
-        ids = [self.rule] if self.rule else [r.id for r in RULES if r.safe]
-        fixed, errors = engine.fix(context, set(ids), self.obj_name or None)
+        if not self.rule:
+            return {"CANCELLED"}
+        fixed, errors = engine.fix(context, {self.rule}, self.obj_name or None)
         for text in errors[:10]:
             self.report({"WARNING"}, text)
         if fixed:
@@ -57,8 +83,8 @@ class SLICKPREP_OT_fix(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class SLICKPREP_OT_select_objects(bpy.types.Operator):
-    bl_idname = "slick_prep.select_objects"
+class SLICKCLEAN_OT_select_objects(bpy.types.Operator):
+    bl_idname = "slick_clean.select_objects"
     bl_label = "Select Objects"
     bl_description = "Select the affected objects"
     bl_options = {"UNDO"}
@@ -74,8 +100,8 @@ class SLICKPREP_OT_select_objects(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class SLICKPREP_OT_select_elements(bpy.types.Operator):
-    bl_idname = "slick_prep.select_elements"
+class SLICKCLEAN_OT_select_elements(bpy.types.Operator):
+    bl_idname = "slick_clean.select_elements"
     bl_label = "Select Elements"
     bl_description = "Go to Edit Mode with exactly the affected elements selected"
     bl_options = {"UNDO"}
@@ -91,8 +117,8 @@ class SLICKPREP_OT_select_elements(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class SLICKPREP_OT_clear(bpy.types.Operator):
-    bl_idname = "slick_prep.clear"
+class SLICKCLEAN_OT_clear(bpy.types.Operator):
+    bl_idname = "slick_clean.clear"
     bl_label = "Clear Results"
     bl_description = "Clear the results and the viewport highlight"
 
@@ -101,8 +127,8 @@ class SLICKPREP_OT_clear(bpy.types.Operator):
         return {"FINISHED"}
 
 
-classes = (SLICKPREP_OT_check, SLICKPREP_OT_fix, SLICKPREP_OT_select_objects,
-           SLICKPREP_OT_select_elements, SLICKPREP_OT_clear)
+classes = (SLICKCLEAN_OT_clean, SLICKCLEAN_OT_check, SLICKCLEAN_OT_fix, SLICKCLEAN_OT_select_objects,
+           SLICKCLEAN_OT_select_elements, SLICKCLEAN_OT_clear)
 
 
 def register():

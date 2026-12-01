@@ -1,4 +1,4 @@
-"""Every check Slick PREP runs, and how to fix it.
+"""Every check Slick CLEAN runs, and how to fix it.
 
 All mesh checks read the mesh data straight into NumPy arrays, so a check
 over hundreds of thousands of faces stays well under a second.
@@ -22,7 +22,7 @@ _TRANSFORMABLE = _GEOMETRY | {"ARMATURE"}
 
 class Rule:
     def __init__(self, rule_id, label, category, severity, scan, domain=None,
-                 fix=None, fix_label="", safe=False):
+                 fix=None, fix_label="", clean=False):
         self.id = rule_id
         self.label = label
         self.category = category
@@ -31,7 +31,7 @@ class Rule:
         self.domain = domain        # "VERT", "EDGE", "FACE" or None for object-level
         self.fix = fix              # (context, obj) -> error text or ""
         self.fix_label = fix_label
-        self.safe = safe            # part of "Fix All Safe"
+        self.clean = clean          # handled by the Clean button
 
 
 # --------------------------------------------------------------------------
@@ -115,17 +115,6 @@ def scan_data_name(obj, cache):
     if obj.type in _TRANSFORMABLE and obj.data is not None and obj.data.name != obj.name:
         return 1, None
     return NONE
-
-
-def fix_data_name(context, obj):
-    data = obj.data
-    if data.users > 1:
-        return f"Mesh “{data.name}” is shared by {data.users} objects"
-    if hasattr(data, "rename"):
-        data.rename(obj.name, mode="ALWAYS")
-    else:
-        data.name = obj.name
-    return ""
 
 
 def scan_suffix(obj, cache):
@@ -309,41 +298,10 @@ def _bmesh_fix(obj, operation):
     return ""
 
 
-def fix_collapsed(context, obj):
-    return _bmesh_fix(obj, lambda bm: bmesh.ops.dissolve_degenerate(
-        bm, dist=1e-6, edges=bm.edges[:]))
-
-
-def fix_doubles(context, obj):
-    return _bmesh_fix(obj, lambda bm: bmesh.ops.remove_doubles(
-        bm, verts=bm.verts[:], dist=MERGE_DISTANCE))
-
-
-def fix_loose_verts(context, obj):
-    return _bmesh_fix(obj, lambda bm: bmesh.ops.delete(
-        bm, geom=[v for v in bm.verts if not v.link_edges], context="VERTS"))
-
-
-def fix_loose_edges(context, obj):
-    def operation(bm):
-        loose = [e for e in bm.edges if not e.link_faces]
-        ends = {v for e in loose for v in e.verts}
-        bmesh.ops.delete(bm, geom=loose, context="EDGES_FACES")
-        # Vertices only held by those edges would become loose vertices.
-        leftover = [v for v in ends if v.is_valid and not v.link_edges]
-        if leftover:
-            bmesh.ops.delete(bm, geom=leftover, context="VERTS")
-    return _bmesh_fix(obj, operation)
-
-
 def fix_ngons(context, obj):
     return _bmesh_fix(obj, lambda bm: bmesh.ops.triangulate(
         bm, faces=[f for f in bm.faces if len(f.verts) > 4],
         quad_method="BEAUTY", ngon_method="BEAUTY"))
-
-
-def fix_normals(context, obj):
-    return _bmesh_fix(obj, lambda bm: bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]))
 
 
 # --------------------------------------------------------------------------
@@ -417,47 +375,115 @@ def _remove_slot(context, obj, index):
 
 
 # --------------------------------------------------------------------------
+# Things only the Clean button removes
+# --------------------------------------------------------------------------
+
+def _faces_per_loop(cache, n_edges):
+    faces_per_edge = np.bincount(cache.loop_edge, minlength=n_edges)
+    return faces_per_edge[cache.loop_edge]
+
+
+def scan_interior(obj, cache):
+    me = _mesh(obj)
+    if me is None or not len(me.polygons):
+        return NONE
+    per_loop = _faces_per_loop(cache, len(me.edges))
+    lowest = np.minimum.reduceat(per_loop, cache.poly_start)
+    return _hit(np.flatnonzero(lowest > 2))
+
+
+def scan_stacked(obj, cache):
+    """Faces built from exactly the same vertices as another face."""
+    me = _mesh(obj)
+    if me is None or len(me.polygons) < 2:
+        return NONE
+    lv = cache.loop_vert.astype(np.int64)
+    start = cache.poly_start
+    keys = np.stack([cache.poly_total.astype(np.int64),
+                     np.add.reduceat(lv, start),
+                     np.add.reduceat(lv * lv, start),
+                     np.minimum.reduceat(lv, start),
+                     np.maximum.reduceat(lv, start)], axis=1)
+    _u, inverse, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    candidates = np.flatnonzero(counts[inverse.ravel()] > 1)
+    if not len(candidates):
+        return NONE
+    groups = {}
+    for i in candidates.tolist():
+        s, n = int(start[i]), int(cache.poly_total[i])
+        groups.setdefault(frozenset(cache.loop_vert[s:s + n].tolist()), []).append(i)
+    hits = [i for faces in groups.values() if len(faces) > 1 for i in faces]
+    return _hit(sorted(hits))
+
+
+def scan_straight(obj, cache):
+    me = _mesh(obj)
+    if me is None or len(me.vertices) < 3 or not len(me.edges):
+        return NONE
+    degree = np.bincount(cache.edge_verts.ravel(), minlength=len(me.vertices))
+    if not (degree == 2).any():
+        return NONE
+    from .cleaner import straight_vertex
+    bm = cache.bm()
+    uv_layers = list(bm.loops.layers.uv.values())
+    hits = [i for i in np.flatnonzero(degree == 2).tolist()
+            if straight_vertex(bm.verts[i], uv_layers)]
+    return _hit(hits)
+
+
+def fix_with_clean(context, obj):
+    from .cleaner import clean_objects
+    report = clean_objects(context, [obj])
+    return report.skipped[0][1] if report.skipped and not report.total else ""
+
+
+# --------------------------------------------------------------------------
 # The list, in display order
 # --------------------------------------------------------------------------
 
+CLEAN_FIX = "Clean this object"
+
 RULES = [
-    # Names
+    # Handled by the Clean button
     Rule("DATA_NAME", "Mesh name differs", "Names", WARNING, scan_data_name,
-         fix=fix_data_name, fix_label="Rename the mesh to the object's name", safe=True),
-    Rule("SUFFIX", "Duplicate suffix (.001)", "Names", WARNING, scan_suffix,
-         fix=fix_suffix, fix_label="Remove the suffix if the name is free", safe=True),
-    Rule("JUNK_NAME", "Default or import name", "Names", WARNING, scan_junk),
-    # Transforms
-    Rule("NEGATIVE_SCALE", "Negative scale", "Transform", ERROR, scan_negative_scale,
-         fix=fix_scale, fix_label="Apply the scale (normals stay correct)", safe=True),
-    Rule("NONUNIFORM_SCALE", "Non-uniform scale", "Transform", WARNING, scan_nonuniform_scale,
-         fix=fix_scale, fix_label="Apply the scale", safe=True),
-    Rule("UNAPPLIED_SCALE", "Unapplied scale", "Transform", WARNING, scan_unapplied_scale,
-         fix=fix_scale, fix_label="Apply the scale", safe=True),
-    Rule("ROTATION", "Unapplied rotation", "Transform", WARNING, scan_rotation,
-         fix=fix_rotation, fix_label="Apply the rotation", safe=True),
-    # Geometry
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("COLLAPSED", "Collapsed faces", "Geometry", ERROR, scan_collapsed_faces, "FACE",
-         fix=fix_collapsed, fix_label="Dissolve faces without area"),
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
+    Rule("STACKED", "Faces lying on each other", "Geometry", WARNING, scan_stacked, "FACE",
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
+    Rule("INTERIOR", "Interior faces", "Geometry", WARNING, scan_interior, "FACE",
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("DOUBLES", "Overlapping vertices", "Geometry", WARNING, scan_doubles, "VERT",
-         fix=fix_doubles, fix_label="Merge vertices closer than 0.1 mm"),
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
+    Rule("STRAIGHT", "Extra vertices on straight edges", "Geometry", INFO, scan_straight, "VERT",
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("LOOSE_VERTS", "Loose vertices", "Geometry", WARNING, scan_loose_verts, "VERT",
-         fix=fix_loose_verts, fix_label="Delete vertices without edges", safe=True),
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("LOOSE_EDGES", "Loose edges", "Geometry", WARNING, scan_loose_edges, "EDGE",
-         fix=fix_loose_edges, fix_label="Delete edges without faces", safe=True),
-    Rule("NON_MANIFOLD", "Edges with 3+ faces", "Geometry", WARNING, scan_non_manifold, "EDGE"),
-    Rule("NGONS", "N-gons", "Geometry", WARNING, scan_ngons, "FACE",
-         fix=fix_ngons, fix_label="Triangulate faces with more than 4 corners"),
+         fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
     Rule("NORMALS", "Inconsistent normals", "Geometry", WARNING, scan_inconsistent_normals,
-         "FACE", fix=fix_normals, fix_label="Recalculate normals to point outside"),
-    # UVs
+         "FACE", fix=fix_with_clean, fix_label=CLEAN_FIX, clean=True),
+    # Worth a look: only you can decide
+    Rule("NEGATIVE_SCALE", "Negative scale", "Transform", ERROR, scan_negative_scale,
+         fix=fix_scale, fix_label="Apply the scale (normals stay correct)"),
+    Rule("NONUNIFORM_SCALE", "Non-uniform scale", "Transform", INFO, scan_nonuniform_scale,
+         fix=fix_scale, fix_label="Apply the scale"),
+    Rule("UNAPPLIED_SCALE", "Unapplied scale", "Transform", INFO, scan_unapplied_scale,
+         fix=fix_scale, fix_label="Apply the scale"),
+    Rule("ROTATION", "Unapplied rotation", "Transform", INFO, scan_rotation,
+         fix=fix_rotation, fix_label="Apply the rotation"),
     Rule("MISSING_UV", "No UV map", "UVs", ERROR, scan_missing_uv),
-    # Materials
     Rule("NO_MATERIAL", "No material", "Materials", WARNING, scan_no_material),
-    Rule("EMPTY_SLOTS", "Empty material slots", "Materials", WARNING, scan_empty_slots,
-         fix=fix_empty_slots, fix_label="Remove empty slots", safe=True),
+    Rule("NON_MANIFOLD", "Edges with 3+ faces", "Geometry", WARNING, scan_non_manifold, "EDGE"),
+    Rule("NGONS", "N-gons", "Geometry", INFO, scan_ngons, "FACE",
+         fix=fix_ngons, fix_label="Triangulate faces with more than 4 corners"),
+    Rule("SUFFIX", "Duplicate suffix (.001)", "Names", INFO, scan_suffix,
+         fix=fix_suffix, fix_label="Remove the suffix if the name is free"),
+    Rule("JUNK_NAME", "Default or import name", "Names", INFO, scan_junk),
+    Rule("EMPTY_SLOTS", "Empty material slots", "Materials", INFO, scan_empty_slots,
+         fix=fix_empty_slots, fix_label="Remove empty slots"),
     Rule("UNUSED_SLOTS", "Unused material slots", "Materials", INFO, scan_unused_slots,
-         fix=fix_unused_slots, fix_label="Remove slots no face uses", safe=True),
+         fix=fix_unused_slots, fix_label="Remove slots no face uses"),
 ]
 
 BY_ID = {rule.id: rule for rule in RULES}

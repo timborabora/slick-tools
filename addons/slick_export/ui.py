@@ -3,7 +3,7 @@ import tomllib
 
 import bpy
 
-from . import core, prep_link
+from . import clean_link, core
 
 
 def _read_version():
@@ -56,8 +56,8 @@ class SLICK_PT_export(bpy.types.Panel):
             if s.mode != "OBJECTS":
                 col.prop(s, "include_hidden")
 
-        if prep_link.api() is not None:
-            _draw_prep(layout, context, s)
+        if clean_link.api() is not None:
+            _draw_clean(layout, context, s)
 
         layout.separator(factor=SECTION_GAP * 1.5)
         count = _asset_count(context, s)
@@ -65,10 +65,10 @@ class SLICK_PT_export(bpy.types.Panel):
         big.scale_y = 1.5
         label = f"Export {count} Asset{'s' if count != 1 else ''}" if count else "Export Selected"
         big.operator("slick.export", text=label, icon="EXPORT")
-        if prep_link.status["blocked"] and prep_link.api() is not None:
+        if clean_link.status["blocked"] and clean_link.api() is not None:
             row = layout.row()
             row.alert = True
-            row.operator("slick.export", text="Export Anyway", icon="ERROR").skip_prep = True
+            row.operator("slick.export", text="Export Anyway", icon="ERROR").skip_check = True
         remembered = sum(1 for i in s.last_export if i.obj)
         row = layout.row()
         row.operator("slick.reexport", text=f"Re-Export Last ({remembered})" if remembered
@@ -78,16 +78,16 @@ class SLICK_PT_export(bpy.types.Panel):
 LABEL_WIDTH = 0.28
 
 
-def _draw_prep(layout, context, s):
-    col = _section(layout, "Slick PREP", "VIEWZOOM")
-    _field(col, "Check", s, "prep_check")
-    col.prop(s, "prep_autofix")
+def _draw_clean(layout, context, s):
+    col = _section(layout, "Slick CLEAN", "BRUSH_DATA")
+    col.prop(s, "clean_before_export")
+    col.prop(s, "stop_on_errors")
 
     selected = context.selected_objects
-    status = prep_link.status
+    status = clean_link.status
     current = None
     if selected and len(selected) <= 2000:
-        current = prep_link.key_for(prep_link.export_objects(context, selected, s))
+        current = clean_link.key_for(clean_link.export_objects(context, selected, s))
 
     row = col.row(align=True)
     if not current:
@@ -110,8 +110,8 @@ def _draw_prep(layout, context, s):
     tools = row.row(align=True)
     tools.alignment = "RIGHT"
     tools.alert = False
-    tools.operator("slick.prep_check", text="", icon="VIEWZOOM")
-    tools.operator("slick.prep_check", text="", icon="WINDOW").show = True
+    tools.operator("slick.clean_check", text="", icon="VIEWZOOM")
+    tools.operator("slick.clean_check", text="", icon="WINDOW").show = True
 SECTION_GAP = 0.3
 def _section(layout, title, icon):
     """A card with a highlighted title bar on top."""

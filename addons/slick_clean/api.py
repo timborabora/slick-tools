@@ -1,16 +1,16 @@
 """Small interface for other Slick tools (Slick EXPORT uses it).
 
 Other add-ons find this module through ``sys.modules`` and only call it
-when Slick PREP is enabled, so there is no hard dependency either way.
+when Slick CLEAN is enabled, so there is no hard dependency either way.
 """
 
 import bpy
 
 from . import engine
-from .rules import BY_ID, ERROR, INFO, RULES, WARNING
+from .rules import BY_ID, ERROR, INFO, WARNING
 
-API_VERSION = 1
-TOOL_NAME = "Slick PREP"
+API_VERSION = 2
+TOOL_NAME = "Slick CLEAN"
 
 
 class Summary:
@@ -37,24 +37,22 @@ class Summary:
 
 
 def is_enabled():
-    return getattr(bpy.types.WindowManager, "slick_prep", None) is not None
+    return getattr(bpy.types.WindowManager, "slick_clean", None) is not None
 
 
 def check(context, objects):
-    """Check these objects. The results also show up in the Slick PREP panel."""
+    """Check these objects. The results also show up in the Slick CLEAN panel."""
     engine.ensure_object_mode(context)
     return Summary(engine.run(context, list(objects)))
 
 
-def fix_safe(context, objects):
-    """Run Fix All Safe on these objects. Returns (fixed count, error texts)."""
-    engine.ensure_object_mode(context)
-    engine.run(context, list(objects))
-    return engine.fix(context, {r.id for r in RULES if r.safe})
+def clean(context, objects):
+    """Press the Clean button for these objects. Returns a CleanReport."""
+    return engine.clean(context, objects)
 
 
 def show_panel(context):
-    """Switch the sidebar of the current 3D Viewport to the Slick PREP tab."""
+    """Switch the sidebar of the current 3D Viewport to the Slick CLEAN tab."""
     area = context.area
     if area is None or area.type != "VIEW_3D":
         return False

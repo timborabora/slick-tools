@@ -8,30 +8,30 @@ def _redraw_viewports(self, context):
     highlight._redraw()
 
 
-class SLICKPREP_ObjectHit(bpy.types.PropertyGroup):
+class SLICKCLEAN_ObjectHit(bpy.types.PropertyGroup):
     # "name" is built in: the object's name
     count: IntProperty()
 
 
-class SLICKPREP_Result(bpy.types.PropertyGroup):
+class SLICKCLEAN_Result(bpy.types.PropertyGroup):
     rule: StringProperty()
     count: IntProperty()
-    objects: CollectionProperty(type=SLICKPREP_ObjectHit)
+    objects: CollectionProperty(type=SLICKCLEAN_ObjectHit)
     expanded: BoolProperty(name="Show objects", default=False)
     highlight: BoolProperty(name="Highlight", default=False, update=_redraw_viewports,
                             description="Colour the affected elements in the viewport")
 
 
-class SLICKPREP_State(bpy.types.PropertyGroup):
+class SLICKCLEAN_State(bpy.types.PropertyGroup):
     """Lives on the window manager: results are never saved into the .blend."""
-    results: CollectionProperty(type=SLICKPREP_Result)
+    results: CollectionProperty(type=SLICKCLEAN_Result)
     ran: BoolProperty(default=False)
     objects_checked: IntProperty(default=0)
     seconds: FloatProperty(default=0.0)
     time: StringProperty()
 
 
-class SLICKPREP_Settings(bpy.types.PropertyGroup):
+class SLICKCLEAN_Settings(bpy.types.PropertyGroup):
     scope: EnumProperty(
         name="Scope", default="SELECTED",
         items=[
@@ -41,18 +41,18 @@ class SLICKPREP_Settings(bpy.types.PropertyGroup):
         ])
 
 
-classes = (SLICKPREP_ObjectHit, SLICKPREP_Result, SLICKPREP_State, SLICKPREP_Settings)
+classes = (SLICKCLEAN_ObjectHit, SLICKCLEAN_Result, SLICKCLEAN_State, SLICKCLEAN_Settings)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.WindowManager.slick_prep = PointerProperty(type=SLICKPREP_State)
-    bpy.types.Scene.slick_prep = PointerProperty(type=SLICKPREP_Settings)
+    bpy.types.WindowManager.slick_clean = PointerProperty(type=SLICKCLEAN_State)
+    bpy.types.Scene.slick_clean = PointerProperty(type=SLICKCLEAN_Settings)
 
 
 def unregister():
-    del bpy.types.Scene.slick_prep
-    del bpy.types.WindowManager.slick_prep
+    del bpy.types.Scene.slick_clean
+    del bpy.types.WindowManager.slick_clean
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
