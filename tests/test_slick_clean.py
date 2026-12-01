@@ -196,11 +196,42 @@ check(renamed.data.name == "Wall", "mesh renamed to object")
 check(all(same_bounds(before[o.name], bounds(o)) for o in (joined, walled, strip, down, flipped)),
       "shapes keep their size and position")
 
+print("\n== stats of the last clean ==")
+last = bpy.context.window_manager.slick_clean.last_clean
+lines = {l.name: l.count for l in last.lines}
+check(last.done and last.meshes == 8, f"stats stored for every mesh ({last.meshes})")
+check(last.faces_after < last.faces_before and last.verts_after < last.verts_before,
+      f"faces {last.faces_before} -> {last.faces_after}, verts {last.verts_before} -> {last.verts_after}")
+check(lines.get("Interior faces removed") == 1 and lines.get("Mesh renamed") == 1,
+      f"per-step counts ({lines})")
+
+
+class _AnyLayout:
+    """Stands in for a UI layout so the panel's draw code can run headless."""
+    def __getattr__(self, name):
+        return self
+    def __setattr__(self, name, value):
+        pass
+    def __call__(self, *args, **kwargs):
+        return self
+
+
+from slick_clean import ui as clean_ui
+panel = type("P", (), {"layout": _AnyLayout()})()
+try:
+    clean_ui.SLICKCLEAN_PT_main.draw(panel, bpy.context)
+    drew = True
+except Exception as exc:
+    print("   ", exc)
+    drew = False
+check(drew, "panel draws with stats and results")
+
 print("\n== repeat is a no-op ==")
 counts = {o.name: (len(o.data.vertices), len(o.data.polygons)) for o in bpy.data.objects}
 run("clean")
 check(counts == {o.name: (len(o.data.vertices), len(o.data.polygons)) for o in bpy.data.objects},
       "second Clean changes nothing")
+check(last.done and len(last.lines) == 0, "stats say nothing changed")
 
 print("\n== protections ==")
 fresh()

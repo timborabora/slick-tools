@@ -22,6 +22,26 @@ class SLICKCLEAN_Result(bpy.types.PropertyGroup):
                             description="Colour the affected elements in the viewport")
 
 
+class SLICKCLEAN_StatLine(bpy.types.PropertyGroup):
+    # "name" is built in: what was done
+    count: IntProperty()
+
+
+class SLICKCLEAN_LastClean(bpy.types.PropertyGroup):
+    """What the last press of Clean changed."""
+    done: BoolProperty(default=False)
+    meshes: IntProperty()
+    faces_before: IntProperty()
+    faces_after: IntProperty()
+    verts_before: IntProperty()
+    verts_after: IntProperty()
+    tris_before: IntProperty()
+    tris_after: IntProperty()
+    seconds: FloatProperty()
+    time: StringProperty()
+    lines: CollectionProperty(type=SLICKCLEAN_StatLine)
+
+
 class SLICKCLEAN_State(bpy.types.PropertyGroup):
     """Lives on the window manager: results are never saved into the .blend."""
     results: CollectionProperty(type=SLICKCLEAN_Result)
@@ -29,6 +49,7 @@ class SLICKCLEAN_State(bpy.types.PropertyGroup):
     objects_checked: IntProperty(default=0)
     seconds: FloatProperty(default=0.0)
     time: StringProperty()
+    last_clean: PointerProperty(type=SLICKCLEAN_LastClean)
 
 
 class SLICKCLEAN_Settings(bpy.types.PropertyGroup):
@@ -41,7 +62,8 @@ class SLICKCLEAN_Settings(bpy.types.PropertyGroup):
         ])
 
 
-classes = (SLICKCLEAN_ObjectHit, SLICKCLEAN_Result, SLICKCLEAN_State, SLICKCLEAN_Settings)
+classes = (SLICKCLEAN_ObjectHit, SLICKCLEAN_Result, SLICKCLEAN_StatLine,
+           SLICKCLEAN_LastClean, SLICKCLEAN_State, SLICKCLEAN_Settings)
 
 
 def register():

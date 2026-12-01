@@ -41,6 +41,9 @@ class SLICKCLEAN_PT_main(bpy.types.Panel):
         big.operator("slick_clean.clean", text="Clean", icon="BRUSH_DATA")
         col.operator("slick_clean.check", text="Check Only", icon="VIEWZOOM")
 
+        if state.last_clean.done:
+            _draw_last_clean(layout, state.last_clean)
+
         if state.ran:
             _draw_summary(col, state)
             cleanable = [r for r in state.results if BY_ID[r.rule].clean]
@@ -49,6 +52,45 @@ class SLICKCLEAN_PT_main(bpy.types.Panel):
                 _draw_results(layout, cleanable, "Clean will fix", "BRUSH_DATA")
             if to_look:
                 _draw_results(layout, to_look, "Worth a look", "HIDE_OFF")
+
+
+def _change(before, after):
+    diff = after - before
+    if not diff:
+        return f"{after:,}"
+    pct = f" ({diff / before * 100:+.0f} %)" if before else ""
+    return f"{before:,} → {after:,}{pct}"
+
+
+def _draw_last_clean(layout, last):
+    col = _section(layout, "Last Clean", "CHECKMARK")
+    head = col.row()
+    head.label(text=f"{last.meshes} mesh{'es' if last.meshes != 1 else ''} · "
+                    f"{last.seconds:.1f} s · {last.time}")
+    right = head.row()
+    right.alignment = "RIGHT"
+    right.operator("slick_clean.clear_stats", text="", icon="X", emboss=False)
+
+    if not last.lines:
+        col.label(text="Already clean, nothing changed", icon="CHECKMARK")
+        return
+
+    stats = col.column(align=True)
+    for label, before, after in (("Faces", last.faces_before, last.faces_after),
+                                 ("Triangles", last.tris_before, last.tris_after),
+                                 ("Vertices", last.verts_before, last.verts_after)):
+        split = stats.split(factor=LABEL_WIDTH + 0.07, align=True)
+        split.label(text=label)
+        split.label(text=_change(before, after))
+
+    col.separator(factor=0.5)
+    steps = col.column(align=True)
+    for line in last.lines:
+        row = steps.row()
+        row.label(text=line.name)
+        value = row.row()
+        value.alignment = "RIGHT"
+        value.label(text=f"{line.count:,}")
 
 
 def _draw_summary(col, state):

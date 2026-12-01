@@ -117,6 +117,16 @@ class SLICKCLEAN_OT_select_elements(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class SLICKCLEAN_OT_clear_stats(bpy.types.Operator):
+    bl_idname = "slick_clean.clear_stats"
+    bl_label = "Hide Stats"
+    bl_description = "Hide the stats of the last Clean"
+
+    def execute(self, context):
+        engine.clear_clean(context)
+        return {"FINISHED"}
+
+
 class SLICKCLEAN_OT_clear(bpy.types.Operator):
     bl_idname = "slick_clean.clear"
     bl_label = "Clear Results"
@@ -128,7 +138,7 @@ class SLICKCLEAN_OT_clear(bpy.types.Operator):
 
 
 classes = (SLICKCLEAN_OT_clean, SLICKCLEAN_OT_check, SLICKCLEAN_OT_fix, SLICKCLEAN_OT_select_objects,
-           SLICKCLEAN_OT_select_elements, SLICKCLEAN_OT_clear)
+           SLICKCLEAN_OT_select_elements, SLICKCLEAN_OT_clear, SLICKCLEAN_OT_clear_stats)
 
 
 def register():

@@ -96,8 +96,30 @@ def clean(context, objects):
     from .cleaner import clean_objects
     ensure_object_mode(context)
     report = clean_objects(context, list(objects))
+    _store_clean(context, report)
     run(context, list(objects))
     return report
+
+
+def _store_clean(context, report):
+    last = context.window_manager.slick_clean.last_clean
+    last.done = True
+    last.meshes = report.meshes
+    last.faces_before, last.faces_after = report.faces_before, report.faces_after
+    last.verts_before, last.verts_after = report.verts_before, report.verts_after
+    last.tris_before, last.tris_after = report.tris_before, report.tris_after
+    last.seconds = report.seconds
+    last.time = time.strftime("%H:%M:%S")
+    last.lines.clear()
+    for label, count in report.lines():
+        line = last.lines.add()
+        line.name, line.count = label, count
+
+
+def clear_clean(context):
+    last = context.window_manager.slick_clean.last_clean
+    last.done = False
+    last.lines.clear()
 
 
 def fix(context, rule_ids, obj_name=None):

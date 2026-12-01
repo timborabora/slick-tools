@@ -32,6 +32,11 @@ class CleanReport:
         self.counts = {key: 0 for key, _ in STEPS}
         self.tris_before = 0
         self.tris_after = 0
+        self.faces_before = 0
+        self.faces_after = 0
+        self.verts_before = 0
+        self.verts_after = 0
+        self.seconds = 0.0
         self.meshes = 0
         self.skipped = []   # (object name, reason)
 
@@ -50,6 +55,8 @@ def _tris(mesh):
 
 
 def clean_objects(context, objects):
+    import time
+    start = time.perf_counter()
     report = CleanReport()
     done = set()
     for obj in objects:
@@ -65,8 +72,13 @@ def clean_objects(context, objects):
         done.add(mesh.name)
         report.meshes += 1
         report.tris_before += _tris(mesh)
+        report.faces_before += len(mesh.polygons)
+        report.verts_before += len(mesh.vertices)
         _clean_mesh(mesh, report)
         report.tris_after += _tris(mesh)
+        report.faces_after += len(mesh.polygons)
+        report.verts_after += len(mesh.vertices)
+    report.seconds = time.perf_counter() - start
     return report
 
 

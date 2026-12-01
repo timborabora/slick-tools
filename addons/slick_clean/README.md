@@ -17,6 +17,8 @@ Pick a **Scope** (selected, visible or all) and press **Clean**. It only does wh
 - **Extra vertices on straight edges** that hold nothing are removed.
 - **Mesh names** are set to the object name.
 
+After each Clean, a **Last Clean** card shows what happened: faces, triangles and vertices before and after, and how often each step kicked in.
+
 UV seams, sharp edges and UV maps are never bent or broken. Shared meshes are cleaned once and not renamed. Pressing Clean a second time changes nothing.
 
 ## Worth a look
