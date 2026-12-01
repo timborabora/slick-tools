@@ -1,0 +1,22 @@
+schema_version = "1.0.0"
+
+id = "slick_bake"
+version = "1.0.0"
+name = "Slick BAKE"
+tagline = "Low/high pairs, explode and one FBX each for baking"
+maintainer = "Slick Tools"
+type = "add-on"
+
+website = "https://github.com/timborabora/slick-tools"
+
+tags = ["Bake", "Pipeline"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Write the low and high FBX files to the chosen folder"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc", ".*"]
