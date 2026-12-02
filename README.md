@@ -11,6 +11,7 @@ Works with Blender 4.2 and newer, tested on 5.3.
 | [Slick EXPORT](addons/slick_export) | Exports every selected asset to its own file at the world origin, using your own export presets |
 | [Slick CLEAN](addons/slick_clean) | One safe button for cleaner meshes, plus a short list of what's worth a look |
 | [Slick BAKE](addons/slick_bake) | Finds low/high pairs, explodes the parts that move and writes one low and one high FBX for Marmoset or Substance |
+| [Slick RIZOM](addons/slick_rizom) | Free bridge to RizomUV 2027+: send meshes, unwrap, bring only the UVs back |
 
 ## Install
 
@@ -54,6 +55,7 @@ pip install -r requirements-test.txt
 python tests/test_slick_export.py
 python tests/test_slick_clean.py
 python tests/test_slick_bake.py
+python tests/test_slick_rizom.py
 python tests/test_integration.py
 ```
 

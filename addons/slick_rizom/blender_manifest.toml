@@ -1,0 +1,23 @@
+schema_version = "1.0.0"
+
+id = "slick_rizom"
+version = "1.0.0"
+name = "Slick RIZOM"
+tagline = "Send meshes to RizomUV and bring only the UVs back"
+maintainer = "Slick Tools"
+type = "add-on"
+
+website = "https://github.com/timborabora/slick-tools"
+
+tags = ["UV", "Pipeline"]
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Write and read an exchange file for RizomUV"
+network = "Talk to RizomUV running on this computer"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc", ".*"]
