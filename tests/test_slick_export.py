@@ -183,5 +183,11 @@ check(not os.path.exists(os.path.join(TMP, "evil_name_.obj")), "no path traversa
 check(any("evil_name_" in f for f in os.listdir(out)), "unsafe characters replaced")
 
 shutil.rmtree(TMP, ignore_errors=True)
+print("\n== preset dropdown ==")
+from slick_export import props as export_props  # noqa: E402
+first = export_props._preset_items(bpy.context.scene.slick_export, bpy.context)
+check(first is export_props._preset_items(bpy.context.scene.slick_export, bpy.context),
+      "dropdown items stay the same objects between redraws (no garbage text)")
+
 print("\n" + ("ALL TESTS PASSED" if not failures else f"{len(failures)} FAILED"))
 sys.exit(1 if failures else 0)

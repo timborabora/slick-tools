@@ -165,6 +165,12 @@ seconds = time.perf_counter() - t0
 print(f"  {len(big.data.polygons):,} faces back in {seconds:.2f} s")
 check(uv_ok(big, "UVMap") and seconds < 15, "dense mesh comes back correctly")
 
+print("\n== UV map dropdown ==")
+from slick_rizom import props as rizom_props  # noqa: E402
+first = rizom_props._uv_items(bpy.context.scene.slick_rizom, bpy.context)
+check(first is rizom_props._uv_items(bpy.context.scene.slick_rizom, bpy.context),
+      "dropdown items stay the same objects between redraws (no garbage text)")
+
 print("\n== panel ==")
 
 

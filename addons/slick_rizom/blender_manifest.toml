@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "slick_rizom"
-version = "1.0.3"
+version = "1.0.4"
 name = "Slick RIZOM"
 tagline = "Send meshes to RizomUV and bring only the UVs back"
 maintainer = "Slick Tools"

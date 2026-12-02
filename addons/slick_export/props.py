@@ -7,13 +7,25 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty,
 from . import formats, presets
 
 
+# Blender keeps pointers to the strings of dynamic enum items. If a list is rebuilt
+# and the old one is freed, menus briefly show garbage text. Every list is kept for
+# good, and the same content always returns the very same list.
+_ITEM_CACHE = {}
+
+
+def _stable(items):
+    key = tuple(items)
+    cached = _ITEM_CACHE.get(key)
+    if cached is None:
+        cached = _ITEM_CACHE[key] = list(items)
+    return cached
+
+
 def _preset_items(self, context):
     items = [(presets.NONE_ID, "Exporter defaults", "Use the exporter's own defaults", "", 0)]
     for i, (pid, label, path) in enumerate(presets.list_presets(self.file_format), start=1):
         items.append((pid, label, path, "", i))
-    # Blender needs these strings to stay alive while the menu is open.
-    _preset_items.keep = items
-    return items
+    return _stable(items)
 
 
 def _preset_get(self):

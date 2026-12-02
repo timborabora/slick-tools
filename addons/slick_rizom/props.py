@@ -2,6 +2,20 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, PointerProperty, StringProperty
 
 
+# Blender keeps pointers to the strings of dynamic enum items. If a list is rebuilt
+# and the old one is freed, menus briefly show garbage text. Every list is kept for
+# good, and the same content always returns the very same list.
+_ITEM_CACHE = {}
+
+
+def _stable(items):
+    key = tuple(items)
+    cached = _ITEM_CACHE.get(key)
+    if cached is None:
+        cached = _ITEM_CACHE[key] = list(items)
+    return cached
+
+
 def _uv_items(self, context):
     names = []
     for obj in context.selected_objects if context else []:
@@ -14,8 +28,7 @@ def _uv_items(self, context):
     if not names:
         names = ["UVMap"]
     items = [(n, n, f"Send and get the UV map “{n}”", "", i) for i, n in enumerate(names)]
-    _uv_items.keep = items
-    return items
+    return _stable(items)
 
 
 def _uv_get(self):
