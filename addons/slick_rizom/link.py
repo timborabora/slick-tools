@@ -46,10 +46,30 @@ def candidate_dirs():
     seen, result = set(), []
     for path in found:
         path = os.path.normpath(path)
-        if path not in seen and os.path.isfile(os.path.join(path, "__init__.py")):
+        if path not in seen and _import_root(path):
             seen.add(path)
             result.append(path)
     return result
+
+
+def _import_root(folder):
+    """Folder to put on sys.path so that "import RizomUVLink" works, or None.
+
+    Handles both layouts: the folder is the package itself (has __init__.py),
+    or it holds the module (RizomUVLink.py, a compiled RizomUVLink.*.pyd/.so,
+    or a RizomUVLink package inside).
+    """
+    if not os.path.isdir(folder):
+        return None
+    if os.path.isfile(os.path.join(folder, "__init__.py")):
+        return os.path.dirname(folder)
+    inner = os.path.join(folder, "RizomUVLink")
+    if os.path.isfile(inner + ".py") or os.path.isfile(os.path.join(inner, "__init__.py")):
+        return folder
+    for name in os.listdir(folder):
+        if name.startswith("RizomUVLink") and name.endswith((".pyd", ".so")):
+            return folder
+    return None
 
 
 def _registry_dirs():
@@ -99,14 +119,23 @@ def module():
     if not dirs:
         raise LinkError("RizomUVLink not found. Set the RizomUV folder in the add-on preferences "
                         "(needs RizomUV 2027 or newer)")
-    parent = os.path.dirname(dirs[0])
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        _module = importlib.import_module("RizomUVLink")
-    except ImportError as exc:
-        raise LinkError(f"Could not load RizomUVLink: {exc}") from exc
-    return _module
+    errors = []
+    for folder in dirs:
+        root = _import_root(folder)
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        try:
+            mod = importlib.import_module("RizomUVLink")
+            if not hasattr(mod, "CRizomUVLink"):
+                raise ImportError("CRizomUVLink missing")
+            _module = mod
+            return _module
+        except ImportError as exc:
+            errors.append(f"{folder}: {exc}")
+            sys.modules.pop("RizomUVLink", None)
+            if root in sys.path:
+                sys.path.remove(root)
+    raise LinkError("Could not load RizomUVLink. " + "; ".join(errors[:2]))
 
 
 _check = {"time": 0.0, "ok": False}

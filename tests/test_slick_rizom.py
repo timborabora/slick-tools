@@ -77,6 +77,17 @@ s = fresh()
 from slick_rizom import link  # noqa: E402
 check(link.candidate_dirs()[0].endswith("RizomUVLink"), "RizomUVLink found via preferences folder")
 
+import shutil, tempfile  # noqa: E401,E402
+other = tempfile.mkdtemp()
+os.makedirs(os.path.join(other, "RizomUVLink"))
+shutil.copy(os.path.join(HERE, "fake_rizom", "RizomUVLink", "__init__.py"),
+            os.path.join(other, "RizomUVLink", "RizomUVLink.py"))
+check(link._import_root(os.path.join(other, "RizomUVLink")) == os.path.join(other, "RizomUVLink"),
+      "also finds a RizomUVLink folder that holds the module")
+check(link._import_root(os.path.join(HERE, "fake_rizom", "RizomUVLink")) == os.path.join(HERE, "fake_rizom"),
+      "and a RizomUVLink folder that is the package")
+shutil.rmtree(other)
+
 print("\n== send ==")
 a = cube("Crate", (0, 0, 0))
 b = cube("Lid", (3, 1, 0.5), rot=0.7, scale=0.5)
