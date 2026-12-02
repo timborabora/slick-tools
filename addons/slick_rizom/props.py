@@ -69,13 +69,19 @@ class SLICKRIZOM_Preferences(bpy.types.AddonPreferences):
                     "RizomUVLink (on macOS: the RizomUV .app)")
     rizom_exe: StringProperty(
         name="RizomUV program", subtype="FILE_PATH",
-        description="Only needed to start a specific RizomUV version")
+        description="Leave empty. Only needed to start a specific RizomUV version: "
+                    "pick its rizomuv.exe file, not a folder")
 
     def draw(self, context):
         from . import link
         layout = self.layout
         layout.prop(self, "rizom_dir")
         layout.prop(self, "rizom_exe")
+        import bpy as _bpy
+        import os as _os
+        if self.rizom_exe and not _os.path.isfile(_bpy.path.abspath(self.rizom_exe)):
+            layout.label(text="RizomUV program must be the rizomuv.exe file. "
+                              "Leave it empty to find RizomUV automatically", icon="ERROR")
         dirs = link.candidate_dirs()
         if dirs:
             layout.label(text=f"Using {dirs[0]}", icon="CHECKMARK")

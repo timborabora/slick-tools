@@ -169,7 +169,9 @@ def connect():
     kwargs = {}
     if prefs and prefs.rizom_exe:
         import bpy
-        kwargs["exePath"] = bpy.path.abspath(prefs.rizom_exe)
+        exe = bpy.path.abspath(prefs.rizom_exe)
+        if os.path.isfile(exe):   # a folder here is a mistake: let RizomUV be found on its own
+            kwargs["exePath"] = exe
     try:
         link.RunRizomUV(**kwargs)
     except Exception as exc:
