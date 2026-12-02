@@ -33,7 +33,9 @@ class SLICKRIZOM_PT_main(bpy.types.Panel):
         if is_connected:
             status.label(text=f"Connected to RizomUV {link.version()}", icon="LINKED")
         else:
-            status.label(text="RizomUV not connected", icon="UNLINKED")
+            status.label(text="Not connected yet: Send starts RizomUV", icon="UNLINKED")
+        if not any(o.type == "MESH" for o in context.selected_objects):
+            col.label(text="Select meshes to send", icon="INFO")
         big = col.row(align=True)
         big.scale_y = 1.5
         big.operator("slick_rizom.send", text="Send", icon="EXPORT")

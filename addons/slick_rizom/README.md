@@ -35,4 +35,7 @@ UVs are matched by the position of each face in the world, not by vertex numbers
 
 ## Setup
 
+Slick RIZOM starts its own RizomUV on the first **Send**, so it can talk to it. A RizomUV you opened yourself isn't connected; you can close it.
+
+
 RizomUV is found automatically on Windows and macOS. If not, set the **RizomUV folder** in the add-on preferences: the folder that contains `RizomUVLink` (on macOS, the RizomUV .app).
