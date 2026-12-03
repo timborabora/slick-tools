@@ -115,6 +115,24 @@ stamp = os.path.getmtime(os.path.join(out, "Barrel.obj"))
 bpy.ops.slick.export()
 check(os.path.getmtime(os.path.join(out, "Barrel.obj")) != stamp, "new modifier is exported again")
 
+print("\n== nothing extra in the export folder ==")
+check(all(f.endswith(".obj") or f.endswith(".mtl") for f in os.listdir(out)),
+      f"only exported files in the folder ({sorted(os.listdir(out))})")
+bpy.ops.wm.save_mainfile()
+bpy.ops.wm.open_mainfile(filepath=bpy.data.filepath)
+c = bpy.data.objects["Barrel"]
+s = bpy.context.scene.slick_export
+stamp = os.path.getmtime(os.path.join(out, "Barrel.obj"))
+for o in bpy.context.view_layer.objects:
+    o.select_set(False)
+c.select_set(True)
+bpy.context.view_layer.objects.active = c
+bpy.ops.slick.export()
+check(os.path.getmtime(os.path.join(out, "Barrel.obj")) == stamp,
+      "only changed still works after saving and reopening")
+a = bpy.data.objects["Crate"]
+b = bpy.data.objects["Crate_Lid"]
+
 print("\n== re-export ==")
 select(a)
 for o in bpy.context.view_layer.objects:
@@ -172,6 +190,28 @@ for key in ("FBX", "GLTF", "USD", "STL", "PLY"):
     ext = core.FORMATS[key].extension({})
     check(res == {"FINISHED"} and os.path.isfile(os.path.join(out, "Crate" + ext)), f"{key} export")
 
+
+print("\n== old manifest file is taken over and removed ==")
+import json  # noqa: E402
+legacy_dir = os.path.join(TMP, "legacy")
+os.makedirs(legacy_dir)
+s.export_log = ""
+s.directory = legacy_dir
+s.file_format = "OBJ"
+s.only_changed = True
+select(c)
+s.pivot = "ORIGIN"
+bpy.ops.slick.export()
+log = json.loads(s.export_log)[legacy_dir]
+with open(os.path.join(legacy_dir, "slick_manifest.json"), "w") as fh:
+    json.dump({"version": 1, "assets": log}, fh)
+s.export_log = ""
+stamp = os.path.getmtime(os.path.join(legacy_dir, "Barrel.obj"))
+bpy.ops.slick.export()
+check(not os.path.exists(os.path.join(legacy_dir, "slick_manifest.json")), "old slick_manifest.json removed")
+check(os.path.getmtime(os.path.join(legacy_dir, "Barrel.obj")) == stamp,
+      "its fingerprints are reused, nothing exported twice")
+s.directory = "//export/"
 
 print("\n== file name safety ==")
 evil = add_cube("../../evil:name*", (0, 0, 0))

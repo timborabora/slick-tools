@@ -85,6 +85,9 @@ class SLICK_ExportSettings(bpy.types.PropertyGroup):
         name="Expand to top parent", default=True,
         description="If only a child is selected, export the whole hierarchy it belongs to")
     last_export: CollectionProperty(type=SLICK_ExportedObject)
+    export_log: StringProperty(
+        options={"HIDDEN"},
+        description="Fingerprints of exported assets per folder, for Only changed")
     clean_before_export: BoolProperty(
         name="Clean before export", default=True,
         description="Press Slick CLEAN's Clean button for these assets before exporting. "

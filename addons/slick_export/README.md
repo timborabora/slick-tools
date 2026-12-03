@@ -43,7 +43,7 @@ Without Slick CLEAN, none of this shows up and Slick EXPORT works on its own.
 
 ## How change detection works
 
-Each export writes a `slick_manifest.json` into the export folder. It holds a fingerprint per asset, built from the final geometry including modifiers, UVs and attributes, material names, bones, keyframes and the export settings.
+Slick EXPORT remembers a fingerprint per asset inside the .blend, so nothing extra ends up in your export folder or game project. It is built from the final geometry including modifiers, UVs and attributes, material names, bones, keyframes and the export settings.
 
 If any of that changes, or the file is missing, the asset is exported again. Moving an asset around the scene does not count as a change, since it is placed at the origin anyway.
 

@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "slick_export"
-version = "1.4.1"
+version = "1.5.0"
 name = "Slick EXPORT"
 tagline = "Export selected assets at the world origin with your own presets"
 maintainer = "Slick Tools"
@@ -16,7 +16,7 @@ blender_version_min = "4.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
 
 [permissions]
-files = "Write exported assets and a change manifest to the chosen folder"
+files = "Write exported assets to the chosen folder"
 
 [build]
 paths_exclude_pattern = ["__pycache__/", "*.pyc", ".*"]

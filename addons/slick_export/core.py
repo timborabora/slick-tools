@@ -213,24 +213,37 @@ def asset_hash(asset, depsgraph, extra):
     return h.hexdigest()
 
 
-def load_manifest(folder):
-    path = os.path.join(folder, MANIFEST_NAME)
+def load_manifest(settings, folder):
+    """What was exported to this folder before. Kept inside the .blend, so nothing
+    extra lands in the export folder (a Unity or Unreal project, say)."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-        if isinstance(data, dict) and isinstance(data.get("assets"), dict):
-            return data
+        data = json.loads(settings.export_log or "{}")
+    except ValueError:
+        data = {}
+    assets = data.get(settings.directory)
+    if isinstance(assets, dict):
+        return {"version": MANIFEST_VERSION, "assets": assets}
+
+    # Older versions wrote slick_manifest.json into the export folder: take it over once.
+    legacy = os.path.join(folder, MANIFEST_NAME)
+    try:
+        with open(legacy, encoding="utf-8") as fh:
+            old = json.load(fh)
+        os.remove(legacy)
+        if isinstance(old, dict) and isinstance(old.get("assets"), dict):
+            return {"version": MANIFEST_VERSION, "assets": old["assets"]}
     except (OSError, ValueError):
         pass
     return {"version": MANIFEST_VERSION, "assets": {}}
 
 
-def save_manifest(folder, data):
-    path = os.path.join(folder, MANIFEST_NAME)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2, sort_keys=True)
-    os.replace(tmp, path)
+def save_manifest(settings, manifest):
+    try:
+        data = json.loads(settings.export_log or "{}")
+    except ValueError:
+        data = {}
+    data[settings.directory] = manifest["assets"]
+    settings.export_log = json.dumps(data, sort_keys=True)
 
 
 # --------------------------------------------------------------------------
@@ -322,7 +335,7 @@ def export_assets(context, objects, settings, report):
 
     extra = "|".join([fmt.key, settings.preset, presets.preset_fingerprint(preset_path),
                       settings.mode, settings.pivot, str(settings.include_hidden)])
-    manifest = load_manifest(folder)
+    manifest = load_manifest(settings, folder)
     view_layer = context.view_layer
 
     # Remember the scene state so it can be put back no matter what happens.
@@ -375,8 +388,7 @@ def export_assets(context, objects, settings, report):
                 bpy.ops.object.mode_set(mode="EDIT")
             except RuntimeError:
                 pass
-        manifest["version"] = MANIFEST_VERSION
-        save_manifest(folder, manifest)
+        save_manifest(settings, manifest)
     return assets
 
 
