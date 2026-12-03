@@ -125,6 +125,13 @@ def _read_collection(coll, prop, count, dtype):
     return arr
 
 
+def _steady(values):
+    """Round floats to 0.01 mm so tiny float noise from modifiers never counts as a change."""
+    if values.dtype.kind == "f":
+        return np.round(values.astype(np.float64), 5)
+    return values
+
+
 def _hash_mesh(h, mesh):
     h.update(b"mesh")
     h.update(np.array([len(mesh.vertices), len(mesh.polygons), len(mesh.loops)]).tobytes())
@@ -133,12 +140,15 @@ def _hash_mesh(h, mesh):
     if mesh.polygons:
         h.update(_read_collection(mesh.polygons, "loop_total", len(mesh.polygons), np.int32).tobytes())
     for attr in sorted(mesh.attributes, key=lambda a: a.name):
+        if attr.name.startswith("."):
+            continue  # Blender's own selection and hide flags never reach the file
         layout = _ATTR_LAYOUT.get(attr.data_type)
         h.update(f"{attr.name}:{attr.domain}:{attr.data_type}".encode())
         if layout is None or not len(attr.data):
             continue
         prop, comps, dtype = layout
-        h.update(_read_collection(attr.data, prop, len(attr.data) * comps, dtype).tobytes())
+        values = _read_collection(attr.data, prop, len(attr.data) * comps, dtype)
+        h.update(_steady(values).tobytes())
 
 
 def _fcurves(action, anim_data):
